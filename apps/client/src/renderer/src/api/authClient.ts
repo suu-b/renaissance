@@ -1,4 +1,4 @@
-import { UserProfile } from "../types/auth";
+import { UserProfile } from '../types/auth';
 
 // OAuth removed - these functions are stubs for compatibility
 

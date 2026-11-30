@@ -1,34 +1,34 @@
-import { cva, type VariantProps } from "class-variance-authority"
+import { cva, type VariantProps } from 'class-variance-authority';
 
 const inputVariants = cva(
-  "bg-transparent border border-border rounded-lg font-sans text-sm px-4 py-3 transition-all duration-200 ease-out focus:outline-none placeholder:text-muted placeholder:opacity-60",
+  'bg-transparent border border-border rounded-lg font-sans text-sm px-4 py-3 transition-all duration-200 ease-out focus:outline-none placeholder:text-muted placeholder:opacity-60',
   {
     variants: {
       variant: {
-        default: "focus:border-primary focus:shadow-[0_0_0_3px_rgba(155,205,237,0.2)]",
-        error: "focus:border-destructive focus:shadow-[0_0_0_3px_rgba(239,68,68,0.2)]",
-      },
+        default: 'focus:border-primary focus:shadow-[0_0_0_3px_rgba(155,205,237,0.2)]',
+        error: 'focus:border-destructive focus:shadow-[0_0_0_3px_rgba(239,68,68,0.2)]'
+      }
     },
     defaultVariants: {
-      variant: "default",
-    },
+      variant: 'default'
+    }
   }
-)
+);
 
 type InputProps = VariantProps<typeof inputVariants> & {
-  type?: string
-  id?: string
-  name?: string
-  value?: string
-  placeholder?: string
-  required?: boolean
-  disabled?: boolean
-  onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void
-  className?: string
-}
+  type?: string;
+  id?: string;
+  name?: string;
+  value?: string;
+  placeholder?: string;
+  required?: boolean;
+  disabled?: boolean;
+  onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  className?: string;
+};
 
 export default function Input({
-  type = "text",
+  type = 'text',
   id,
   name,
   value,
@@ -37,7 +37,7 @@ export default function Input({
   disabled = false,
   onChange,
   variant,
-  className,
+  className
 }: InputProps) {
   return (
     <input
@@ -49,7 +49,7 @@ export default function Input({
       required={required}
       disabled={disabled}
       onChange={onChange}
-      className={`${inputVariants({ variant })} ${className ?? ""}`}
+      className={`${inputVariants({ variant })} ${className ?? ''}`}
     />
-  )
+  );
 }

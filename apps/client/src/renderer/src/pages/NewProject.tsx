@@ -1,98 +1,81 @@
-import React, { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { FiArrowUpRight } from 'react-icons/fi'
+import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { FiArrowUpRight } from 'react-icons/fi';
 
-import Page from '../components/layout/Page'
-import FormField from '../components/ui/FormField'
-import Input from '../components/ui/Input'
-import Textarea from '../components/ui/Textarea'
-import Checkbox from '../components/ui/Checkbox'
-import Button from '../components/ui/Button'
-import FormMessage from '../components/ui/FormMessage'
-import Typography from '../components/ui/Typography'
-import BackLink from '../components/ui/BackLink'
-import { useToast } from '../components/ui/Toast'
+import Page from '../components/layout/Page';
+import FormField from '../components/ui/FormField';
+import Input from '../components/ui/Input';
+import Textarea from '../components/ui/Textarea';
+import Checkbox from '../components/ui/Checkbox';
+import Button from '../components/ui/Button';
+import FormMessage from '../components/ui/FormMessage';
+import Typography from '../components/ui/Typography';
+import BackLink from '../components/ui/BackLink';
+import { useToast } from '../components/ui/Toast';
 
-import { config } from '../config';
+import { projectsClient } from '../api';
 
 export default function NewProject(): React.JSX.Element {
-  const navigate = useNavigate()
-  const { showToast } = useToast()
+  const navigate = useNavigate();
+  const { showToast } = useToast();
 
   const [formData, setFormData] = useState({
     name: '',
     description: '',
     is_private: true
-  })
+  });
 
-  const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
-  ) => {
-    const { name, value, type } = e.target
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const { name, value, type } = e.target;
 
     setFormData({
       ...formData,
-      [name]:
-        type === 'checkbox'
-          ? (e.target as HTMLInputElement).checked
-          : value
-    })
-  }
+      [name]: type === 'checkbox' ? (e.target as HTMLInputElement).checked : value
+    });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError('')
-    setIsLoading(true)
+    e.preventDefault();
+    setError('');
+    setIsLoading(true);
 
     if (formData.name.trim().length < 2) {
-      setError('Project name must be at least 2 characters')
-      setIsLoading(false)
-      return
+      setError('Project name must be at least 2 characters');
+      setIsLoading(false);
+      return;
     }
 
     if (formData.description.trim().length < 10) {
-      setError('Description must be at least 10 characters')
-      setIsLoading(false)
-      return
+      setError('Description must be at least 10 characters');
+      setIsLoading(false);
+      return;
     }
 
     try {
-      const response = await fetch(`${config.serverUrl}/api/v1/user/data/project/new`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          name: formData.name.trim(),
-          description: formData.description.trim(),
-          isPrivate: formData.is_private
-        })
-      })
+      const project = await projectsClient.create({
+        name: formData.name.trim(),
+        description: formData.description.trim(),
+        isPrivate: formData.is_private
+      });
 
-      if (!response.ok) {
-        throw new Error(`Failed to create project: ${response.status}`)
-      }
-
-      const responseData = await response.json();
-      const projectId = responseData.data.id;
-
-      console.log(responseData)
-      showToast("Project created successfully!", "info")
-      navigate(`/project/${projectId}`);
+      showToast('Project created successfully!', 'info');
+      navigate(`/project/${project.id}`);
     } catch (err) {
-      console.error('Failed to create project:', err)
-      // setError('Failed to create project. Please try again.')
-      showToast("Failed to create project. Please try again.", "alert")
+      console.error('Failed to create project:', err);
+      showToast(
+        err instanceof Error ? err.message : 'Failed to create project. Please try again.',
+        'alert'
+      );
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
-  }
+  };
 
   return (
-    <Page alignment="center">
+    <Page variant="center">
       <div className="flex flex-col gap-4 max-w-[500px]">
         <div className="flex items-center gap-2 mb-2">
           <BackLink fallbackPath="/dashboard" />
@@ -102,15 +85,8 @@ export default function NewProject(): React.JSX.Element {
           <Typography variant="h1">Create New Project</Typography>
         </div>
 
-        <form
-          className="flex flex-col gap-4 mt-6"
-          onSubmit={handleSubmit}
-        >
-          <FormField
-            label="Project Name"
-            htmlFor="name"
-            required
-          >
+        <form className="flex flex-col gap-4 mt-6" onSubmit={handleSubmit}>
+          <FormField label="Project Name" htmlFor="name" required>
             <Input
               type="text"
               id="name"
@@ -122,11 +98,7 @@ export default function NewProject(): React.JSX.Element {
             />
           </FormField>
 
-          <FormField
-            label="Description"
-            htmlFor="description"
-            required
-          >
+          <FormField label="Description" htmlFor="description" required>
             <Textarea
               id="description"
               name="description"
@@ -138,10 +110,7 @@ export default function NewProject(): React.JSX.Element {
             />
           </FormField>
 
-          <FormField
-            label="Privacy Settings"
-            htmlFor="is_private"
-          >
+          <FormField label="Privacy Settings" htmlFor="is_private">
             <div className="flex items-center gap-3">
               <Checkbox
                 id="is_private"
@@ -156,27 +125,19 @@ export default function NewProject(): React.JSX.Element {
             </div>
           </FormField>
 
-          {error && (
-            <FormMessage variant="error">
-              {error}
-            </FormMessage>
-          )}
+          {error && <FormMessage variant="error">{error}</FormMessage>}
 
-          <Button
-            type="submit"
-            disabled={isLoading}
-            className="mt-2"
-          >
+          <Button type="submit" disabled={isLoading} className="mt-2">
             {isLoading ? 'Creating...' : 'Create Project'}
             <FiArrowUpRight size={15} />
           </Button>
         </form>
 
         <FormMessage variant="note">
-          Your project will be a quiet space for your literary work.
-          Take your time to craft something meaningful.
+          Your project will be a quiet space for your literary work. Take your time to craft
+          something meaningful.
         </FormMessage>
       </div>
     </Page>
-  )
+  );
 }

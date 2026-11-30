@@ -1,208 +1,135 @@
-import React, { useEffect, useState } from "react";
-import Page from "../components/layout/Page";
-import ProjectList from "../components/common/ProjectList";
-import Typography from "../components/ui/Typography";
-import Modal from "../components/ui/Modal";
-import { useToast } from "../components/ui/Toast";
+import React, { useEffect, useState } from 'react';
+import Page from '../components/layout/Page';
+import ProjectList from '../components/common/ProjectList';
+import Typography from '../components/ui/Typography';
+import Modal from '../components/ui/Modal';
+import { useToast } from '../components/ui/Toast';
 
-import {
-    ProjectSchema,
-    type ProjectObject,
-} from "@renaissance/shared";
-import { config } from "../config";
+import type { ProjectObject } from '@renaissance/shared';
+import { projectsClient } from '../api';
 
 export default function Projects(): React.JSX.Element {
-    const { showToast } = useToast();
-    const [projects, setProjects] = useState<ProjectObject[]>([]);
-    const [totalProjects, setTotalProjects] = useState(0);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
-    const [projectsToDelete, setProjectsToDelete] = useState<string[]>([]);
+  const { showToast } = useToast();
+  const [projects, setProjects] = useState<ProjectObject[]>([]);
+  const [totalProjects, setTotalProjects] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [projectsToDelete, setProjectsToDelete] = useState<string[]>([]);
 
-    useEffect(() => {
-        const fetchProjects = async () => {
-            try {
-                const response = await fetch(
-                    `${config.serverUrl}/api/v1/user/data/project/search/mine`,
-                    {
-                        method: "POST",
-                        headers: {
-                            "Content-Type": "application/json",
-                        },
-                        body: JSON.stringify({}),
-                    }
-                );
-                if (!response.ok) {
-                    throw new Error(
-                        `Failed to fetch projects: ${response.status}`
-                    );
-                }
-                const result = await response.json();
-                const projectsData = result.data?.projects || result.projects || [];
-                const totalCount = result.data?.total || result.total || projectsData.length;
-                const parsedProjects = ProjectSchema
-                    .array()
-                    .parse(projectsData);
-                setProjects(parsedProjects);
-                setTotalProjects(totalCount);
-            } catch (error) {
-                console.error("Failed to fetch projects:", error);
-                setProjects([]);
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        fetchProjects();
-    }, []);
-
-    const handleDeleteProject = async (projectId: string) => {
-        try {
-            const response = await fetch(
-                `${config.serverUrl}/api/v1/user/data/project/delete`,
-                {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ id: projectId })
-                }
-            );
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                throw new Error(
-                    result.error?.message ||
-                    result.error ||
-                    `Failed to delete project: ${response.status}`
-                );
-            }
-
-            // Remove the deleted project from the list
-            setProjects(prevProjects => prevProjects.filter(p => p.id !== projectId));
-            setTotalProjects(prev => prev - 1);
-            showToast("Project deleted successfully", "info");
-        } catch (error) {
-            console.error("Failed to delete project:", error);
-            setError(
-                error instanceof Error
-                    ? error.message
-                    : "Failed to delete project"
-            );
-            showToast("Failed to delete project", "alert");
-        }
+  useEffect(() => {
+    const fetchProjects = async () => {
+      try {
+        const data = await projectsClient.list();
+        setProjects(data.projects);
+        setTotalProjects(data.total);
+      } catch (error) {
+        console.error('Failed to fetch projects:', error);
+        setError(error instanceof Error ? error.message : 'Failed to fetch projects');
+        setProjects([]);
+      } finally {
+        setLoading(false);
+      }
     };
 
-    const handleBulkDeleteProjects = async (projectIds: string[]) => {
-        try {
-            // Delete projects one by one
-            for (const projectId of projectIds) {
-                const response = await fetch(
-                    `${config.serverUrl}/api/v1/user/data/project/delete`,
-                    {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ id: projectId })
-                    }
-                );
+    fetchProjects();
+  }, []);
 
-                const result = await response.json();
+  const handleDeleteProject = async (projectId: string) => {
+    try {
+      await projectsClient.delete(projectId);
 
-                if (!response.ok) {
-                    throw new Error(
-                        result.error?.message ||
-                        result.error ||
-                        `Failed to delete project: ${response.status}`
-                    );
-                }
-            }
-
-            // Remove the deleted projects from the list
-            setProjects(prevProjects => prevProjects.filter(p => !projectIds.includes(p.id)));
-            setTotalProjects(prev => prev - projectIds.length);
-            showToast(`Successfully deleted ${projectIds.length} projects`, "info");
-        } catch (error) {
-            console.error("Failed to bulk delete projects:", error);
-            setError(
-                error instanceof Error
-                    ? error.message
-                    : "Failed to delete projects"
-            );
-            showToast("Failed to delete projects", "alert");
-        }
-    };
-
-    const handleBulkDeleteProjectsWithConfirm = (projectIds: string[]) => {
-        if (projectIds.length === 0) return
-        setProjectsToDelete(projectIds)
-        setShowDeleteConfirm(true)
+      // Remove the deleted project from the list
+      setProjects((prevProjects) => prevProjects.filter((p) => p.id !== projectId));
+      setTotalProjects((prev) => prev - 1);
+      showToast('Project deleted successfully', 'info');
+    } catch (error) {
+      console.error('Failed to delete project:', error);
+      setError(error instanceof Error ? error.message : 'Failed to delete project');
+      showToast('Failed to delete project', 'alert');
     }
+  };
 
-    const confirmBulkDelete = async () => {
-        setShowDeleteConfirm(false)
-        await handleBulkDeleteProjects(projectsToDelete)
-        setProjectsToDelete([])
+  const handleBulkDeleteProjects = async (projectIds: string[]) => {
+    try {
+      // Delete projects one by one
+      for (const projectId of projectIds) {
+        await projectsClient.delete(projectId);
+      }
+
+      // Remove the deleted projects from the list
+      setProjects((prevProjects) => prevProjects.filter((p) => !projectIds.includes(p.id)));
+      setTotalProjects((prev) => prev - projectIds.length);
+      showToast(`Successfully deleted ${projectIds.length} projects`, 'info');
+    } catch (error) {
+      console.error('Failed to bulk delete projects:', error);
+      setError(error instanceof Error ? error.message : 'Failed to delete projects');
+      showToast('Failed to delete projects', 'alert');
     }
+  };
 
-    const cancelBulkDelete = () => {
-        setShowDeleteConfirm(false)
-        setProjectsToDelete([])
-    }
+  const handleBulkDeleteProjectsWithConfirm = (projectIds: string[]) => {
+    if (projectIds.length === 0) return;
+    setProjectsToDelete(projectIds);
+    setShowDeleteConfirm(true);
+  };
 
-    return (
-        <Page alignment="default">
-            <div className="flex flex-col gap-4">
-                <div className="mb-6">
-                    <Typography variant="h1" className="mb-2">
-                        Projects
-                    </Typography>
+  const confirmBulkDelete = async () => {
+    setShowDeleteConfirm(false);
+    await handleBulkDeleteProjects(projectsToDelete);
+    setProjectsToDelete([]);
+  };
 
-                    <Typography variant="muted">
-                        All projects in the workspace
-                    </Typography>
+  const cancelBulkDelete = () => {
+    setShowDeleteConfirm(false);
+    setProjectsToDelete([]);
+  };
 
-                    {error && (
-                        <div className="mt-2 text-sm text-red-600">
-                            {error}
-                        </div>
-                    )}
-                </div>
+  return (
+    <Page variant="default">
+      <div className="flex flex-col gap-4">
+        <div className="mb-6">
+          <Typography variant="h1" className="mb-2">
+            Projects
+          </Typography>
 
-                <div className="flex-1">
-                    {loading ? (
-                        <div className="flex items-center justify-center py-8">
-                            <Typography
-                                variant="muted"
-                                className="text-muted-foreground text-sm"
-                            >
-                                Loading projects...
-                            </Typography>
-                        </div>
-                    ) : (
-                        <>
-                            <ProjectList
-                                size="md"
-                                itemsPerPage={10}
-                                projects={projects}
-                                onDelete={handleDeleteProject}
-                                onBulkDelete={handleBulkDeleteProjectsWithConfirm}
-                            />
+          <Typography variant="muted">All projects in the workspace</Typography>
 
-                            <div className="mt-4 text-sm text-muted-foreground">
-                                Showing {projects.length} of {totalProjects} projects
-                            </div>
-                        </>
-                    )}
-                </div>
+          {error && <div className="mt-2 text-sm text-red-600">{error}</div>}
+        </div>
+
+        <div className="flex-1">
+          {loading ? (
+            <div className="flex items-center justify-center py-8">
+              <Typography variant="muted" className="text-muted-foreground text-sm">
+                Loading projects...
+              </Typography>
             </div>
+          ) : (
+            <>
+              <ProjectList
+                size="md"
+                itemsPerPage={10}
+                projects={projects}
+                onDelete={handleDeleteProject}
+                onBulkDelete={handleBulkDeleteProjectsWithConfirm}
+              />
 
-            <Modal
-                isOpen={showDeleteConfirm}
-                title="Delete Projects"
-                content={`Are you sure you want to delete ${projectsToDelete.length} project${projectsToDelete.length > 1 ? 's' : ''}? This action cannot be undone.`}
-                onConfirm={confirmBulkDelete}
-                onCancel={cancelBulkDelete}
-            />
-        </Page>
-    );
+              <div className="mt-4 text-sm text-muted-foreground">
+                Showing {projects.length} of {totalProjects} projects
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      <Modal
+        isOpen={showDeleteConfirm}
+        title="Delete Projects"
+        content={`Are you sure you want to delete ${projectsToDelete.length} project${projectsToDelete.length > 1 ? 's' : ''}? This action cannot be undone.`}
+        onConfirm={confirmBulkDelete}
+        onCancel={cancelBulkDelete}
+      />
+    </Page>
+  );
 }

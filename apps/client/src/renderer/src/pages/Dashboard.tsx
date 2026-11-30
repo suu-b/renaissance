@@ -1,180 +1,123 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState } from 'react';
 
-import Page from '../components/layout/Page'
-import Typography from '../components/ui/Typography'
-import ProjectList from '../components/common/ProjectList'
-import SearchBar from '../components/ui/SearchBar'
-import Activity from '../components/common/Activity'
-import Explore from '../components/common/Explore'
-import TextHighlight from '../components/ui/TextHighlight'
-import Veil from '../components/ui/Veil'
-import Modal from '../components/ui/Modal'
-import { useToast } from '../components/ui/Toast'
-import { useAuth } from '../context/AuthContext'
+import Page from '../components/layout/Page';
+import Typography from '../components/ui/Typography';
+import ProjectList from '../components/common/ProjectList';
+import SearchBar from '../components/ui/SearchBar';
+import TextHighlight from '../components/ui/TextHighlight';
+import Modal from '../components/ui/Modal';
+import { useToast } from '../components/ui/Toast';
+import { useAuth } from '../context/AuthContext';
+import { usePreferences } from '../context/PreferencesContext';
+import catpieJingling from '../assets/catpie_jiggling.png';
 
-import { config } from '../config'
-import { ProjectSchema, type ProjectObject } from '@renaissance/shared'
+import type { ProjectObject } from '@renaissance/shared';
+import { projectsClient } from '../api';
 
 export default function Dashboard(): React.JSX.Element {
-  const { showToast } = useToast()
-  const { user } = useAuth()
-  const [projects, setProjects] = useState<ProjectObject[]>([])
-  const [loading, setLoading] = useState(true)
-  const [searchTerm, setSearchTerm] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
-  const [projectsToDelete, setProjectsToDelete] = useState<string[]>([])
+  const { showToast } = useToast();
+  const { user } = useAuth();
+  const { contentSize } = usePreferences();
+  const [projects, setProjects] = useState<ProjectObject[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [projectsToDelete, setProjectsToDelete] = useState<string[]>([]);
 
   useEffect(() => {
     const fetchProjects = async () => {
       try {
-        if (!config.serverUrl) {
-          console.error('Server URL is not configured')
-          setLoading(false)
-          return
-        }
-
-        const response = await fetch(`${config.serverUrl}/api/v1/user/data/project/search/mine`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({})
-        })
-
-        if (!response.ok) {
-          throw new Error(`Failed to fetch projects: ${response.status}`)
-        }
-
-        const result = await response.json()
-        const projectsData = result.data?.projects || result.projects || []
-
-        const parsedProjects = ProjectSchema.array().parse(projectsData)
-
-        setProjects(parsedProjects)
+        const data = await projectsClient.list();
+        setProjects(data.projects);
       } catch (error) {
-        console.error('Failed to fetch projects:', error)
-        setProjects([])
+        console.error('Failed to fetch projects:', error);
+        setError(error instanceof Error ? error.message : 'Failed to fetch projects');
+        setProjects([]);
       } finally {
-        setLoading(false)
+        setLoading(false);
       }
-    }
+    };
 
-    fetchProjects()
-  }, [])
+    fetchProjects();
+  }, []);
 
   const handleBulkDeleteProjects = async (projectIds: string[]) => {
     try {
-      // Delete projects one by one
       for (const projectId of projectIds) {
-        const response = await fetch(`${config.serverUrl}/api/v1/user/data/project/delete`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ id: projectId })
-        })
-
-        const result = await response.json()
-
-        if (!response.ok) {
-          throw new Error(
-            result.error?.message || result.error || `Failed to delete project: ${response.status}`
-          )
-        }
+        await projectsClient.delete(projectId);
       }
-
-      // Remove the deleted projects from the list
-      setProjects((prevProjects) => prevProjects.filter((p) => !projectIds.includes(p.id)))
-      showToast(`Successfully deleted ${projectIds.length} projects`, 'info')
+      setProjects((prevProjects) => prevProjects.filter((p) => !projectIds.includes(p.id)));
+      showToast(`Successfully deleted ${projectIds.length} projects`, 'info');
     } catch (error) {
-      console.error('Failed to bulk delete projects:', error)
-      setError(error instanceof Error ? error.message : 'Failed to delete projects')
-      showToast('Failed to delete projects', 'alert')
+      console.error('Failed to bulk delete projects:', error);
+      setError(error instanceof Error ? error.message : 'Failed to delete projects');
+      showToast('Failed to delete projects', 'alert');
     }
-  }
+  };
 
   const handleBulkDeleteProjectsWithConfirm = (projectIds: string[]) => {
-    if (projectIds.length === 0) return
-    setProjectsToDelete(projectIds)
-    setShowDeleteConfirm(true)
-  }
+    if (projectIds.length === 0) return;
+    setProjectsToDelete(projectIds);
+    setShowDeleteConfirm(true);
+  };
 
   const confirmBulkDelete = async () => {
-    setShowDeleteConfirm(false)
-    await handleBulkDeleteProjects(projectsToDelete)
-    setProjectsToDelete([])
-  }
+    setShowDeleteConfirm(false);
+    await handleBulkDeleteProjects(projectsToDelete);
+    setProjectsToDelete([]);
+  };
 
   const cancelBulkDelete = () => {
-    setShowDeleteConfirm(false)
-    setProjectsToDelete([])
-  }
+    setShowDeleteConfirm(false);
+    setProjectsToDelete([]);
+  };
 
   return (
-    <Page alignment="default" className="flex gap-4">
-      <div className="mx-auto w-[62vw]">
-        <div className="flex items-baseline justify-between">
-          <div>
-            <Typography variant="h1">Welcome</Typography>
-            <Typography variant="h1">
-              <TextHighlight color="bg-primary" intensity={60}>
-                {user?.name || 'Guest'}!
-              </TextHighlight>
-            </Typography>
-          </div>
-
-          {/* LATER */}
-          {/* <div className="flex flex-col gap-1 text-right">
-            <Typography variant="muted" className="text-muted-foreground">
-              Words this week <span className="font-bold text-primary">253</span>
-            </Typography>
-
-            <Typography variant="muted" className="text-muted-foreground">
-              New chapters <span className="font-bold text-primary">2</span>
-            </Typography>
-
-            <Typography variant="muted" className="text-muted-foreground">
-              Branches created <span className="font-bold text-primary">5</span>
-            </Typography>
-          </div> */}
-        </div>
-
-        <SearchBar
-          placeholder="Search projects..."
-          size="md"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          className="my-5"
+    <Page variant={contentSize}>
+      <div className="mb-2">
+        <img
+          src={catpieJingling}
+          alt="Catpie Jingling"
+          className="w-48 h-auto object-contain select-none"
         />
-
-        {error && <div className="mb-4 text-sm text-red-600">{error}</div>}
-
-        {loading ? (
-          <div className="my-5 flex items-center justify-center py-8">
-            <Typography variant="muted" className="text-muted-foreground text-sm">
-              Loading projects...
-            </Typography>
-          </div>
-        ) : (
-          <ProjectList
-            itemsPerPage={3}
-            size="sm"
-            className="my-5"
-            projects={projects}
-            searchTerm={searchTerm}
-            onBulkDelete={handleBulkDeleteProjectsWithConfirm}
-          />
-        )}
       </div>
 
-      <div className="mx-auto w-[25vw]">
-        <Veil className="rounded-lg">
-          <Explore className="max-h-[20vh] mb-2" />
-        </Veil>
-
-        <Veil className="rounded-lg">
-          <Activity className="max-h-[20vh] overflow-y-auto" />
-        </Veil>
+      <div className="flex items-baseline justify-between">
+        <Typography variant="h1">
+          Welcome{' '}
+          <TextHighlight color="bg-primary" intensity={60}>
+            {user?.name || 'Guest'}!
+          </TextHighlight>
+        </Typography>
       </div>
+
+      <SearchBar
+        placeholder="Search projects..."
+        size="md"
+        value={searchTerm}
+        onChange={(e) => setSearchTerm(e.target.value)}
+        className="my-5"
+      />
+
+      {error && <div className="mb-4 text-sm text-red-600">{error}</div>}
+
+      {loading ? (
+        <div className="my-5 flex items-center justify-center py-8">
+          <Typography variant="muted" className="text-muted-foreground text-sm">
+            Loading projects...
+          </Typography>
+        </div>
+      ) : (
+        <ProjectList
+          itemsPerPage={3}
+          size="sm"
+          className="my-5"
+          projects={projects}
+          searchTerm={searchTerm}
+          onBulkDelete={handleBulkDeleteProjectsWithConfirm}
+        />
+      )}
 
       <Modal
         isOpen={showDeleteConfirm}
@@ -184,5 +127,5 @@ export default function Dashboard(): React.JSX.Element {
         onCancel={cancelBulkDelete}
       />
     </Page>
-  )
+  );
 }

@@ -1,27 +1,26 @@
-import React from "react"
-import { Link } from "react-router-dom"
-import Typography from "../ui/Typography"
+import React from 'react';
+import { Link } from 'react-router-dom';
+import Typography from '../ui/Typography';
 
 export type SidebarItem = {
-  title: string
-  path: string
-  icon?: React.ReactNode
-}
+  title: string;
+  path: string;
+  icon?: React.ReactNode;
+};
 
 type SidebarProps = {
-  items: SidebarItem[]
-  isExpanded: boolean
-  className?: string
-}
+  items: SidebarItem[];
+  isExpanded: boolean;
+  className?: string;
+};
 
 export default function Sidebar({ items, isExpanded, className }: SidebarProps): React.JSX.Element {
   return (
     <div
       className={`h-full bg-background border-r border-foreground/20 flex flex-col transition-all duration-500 ease-in-out flex-shrink-0 overflow-hidden ${
-        isExpanded ? "w-48" : "w-16"
-      } ${className ?? ""}`}
+        isExpanded ? 'w-48' : 'w-16'
+      } ${className ?? ''}`}
     >
-      
       {/* Navigation Items */}
       <nav className="flex-1 p-2">
         <ul className="space-y-1">
@@ -33,13 +32,17 @@ export default function Sidebar({ items, isExpanded, className }: SidebarProps):
                 title={!isExpanded ? item.title : undefined}
               >
                 {item.icon && <span className="text-foreground/60 flex-shrink-0">{item.icon}</span>}
-                {isExpanded && <Typography variant="p" className="whitespace-nowrap">{item.title}</Typography>}
+                {isExpanded && (
+                  <Typography variant="p" className="whitespace-nowrap">
+                    {item.title}
+                  </Typography>
+                )}
               </Link>
             </li>
           ))}
         </ul>
       </nav>
-      
+
       {/* Footer */}
       {isExpanded && (
         <div className="p-4 border-t border-foreground/20 overflow-hidden">
@@ -49,5 +52,5 @@ export default function Sidebar({ items, isExpanded, className }: SidebarProps):
         </div>
       )}
     </div>
-  )
+  );
 }

@@ -13,12 +13,12 @@
 }
 
 /* Remove focus ring from editable content */
-[contenteditable="true"] {
+[contenteditable='true'] {
   outline: none;
 }
 
-[contenteditable="true"]:focus,
-[contenteditable="true"]:focus-visible {
+[contenteditable='true']:focus,
+[contenteditable='true']:focus-visible {
   outline: none;
   box-shadow: none;
 }

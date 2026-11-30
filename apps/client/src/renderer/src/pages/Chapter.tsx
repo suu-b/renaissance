@@ -1,170 +1,151 @@
-import { useEffect, useState } from 'react'
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
-import Page from '@renderer/components/layout/Page'
-import BackLink from '@renderer/components/ui/BackLink'
-import ToolKit from '@renderer/components/common/ToolKit'
-import ChapterReader from '@renderer/components/ui/ChapterReader'
-import ChapterWriteView from '@renderer/components/common/ChapterWriteView'
-import Modal from '@renderer/components/ui/Modal'
-import Input from '@renderer/components/ui/Input'
-import { useToast } from '@renderer/components/ui/Toast'
-import { useProject } from '@renderer/context/ProjectContext'
-import { useBreadcrumb } from '@renderer/context/BreadcrumbContext'
-import { config } from '@renderer/config'
+import { useEffect, useState } from 'react';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import Page from '@renderer/components/layout/Page';
+import BackLink from '@renderer/components/ui/BackLink';
+import ToolKit from '@renderer/components/common/ToolKit';
+import ChapterReader from '@renderer/components/ui/ChapterReader';
+import ChapterWriteView from '@renderer/components/common/ChapterWriteView';
+import Modal from '@renderer/components/ui/Modal';
+import Input from '@renderer/components/ui/Input';
+import { useToast } from '@renderer/components/ui/Toast';
+import { useProject } from '@renderer/context/ProjectContext';
+import { useBreadcrumb } from '@renderer/context/BreadcrumbContext';
+import { chaptersClient } from '@renderer/api';
 
 type EditorNode = {
-  type: string
-  children: Array<{ text: string }>
-}
+  type: string;
+  children: Array<{ text: string }>;
+};
 
 export default function Chapter() {
   const { projectId, chapterId } = useParams<{
-    projectId: string
-    chapterId: string
-  }>()
+    projectId: string;
+    chapterId: string;
+  }>();
 
-  const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
-  const mode = searchParams.get('mode')
-  const { showToast } = useToast()
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const mode = searchParams.get('mode');
+  const { showToast } = useToast();
 
-  const { getPreviousChapter, getNextChapter, deleteChapter, project, currentBranch, branches } = useProject()
-  const { setBreadcrumbs } = useBreadcrumb()
+  const { getPreviousChapter, getNextChapter, deleteChapter, project, currentBranch, branches } =
+    useProject();
+  const { setBreadcrumbs } = useBreadcrumb();
 
-  const [content, setContent] = useState<EditorNode[]>([])
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [updating, setUpdating] = useState(false)
+  const [content, setContent] = useState<EditorNode[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [updating, setUpdating] = useState(false);
 
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null);
 
-  const [chapterName, setChapterName] = useState('')
-  const [editChapterName, setEditChapterName] = useState('')
+  const [chapterName, setChapterName] = useState('');
+  const [editChapterName, setEditChapterName] = useState('');
 
-  const [showEditModal, setShowEditModal] = useState(false)
-  const [showSavePopover, setShowSavePopover] = useState(false)
-  const [saveMessage, setSaveMessage] = useState('')
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [showSavePopover, setShowSavePopover] = useState(false);
+  const [saveMessage, setSaveMessage] = useState('');
 
-  const isWriteMode = mode === 'write'
+  const isWriteMode = mode === 'write';
 
-  const draftKey = projectId && chapterId ? `renaissance:chapter:${projectId}:${chapterId}` : ''
+  const draftKey = projectId && chapterId ? `renaissance:chapter:${projectId}:${chapterId}` : '';
 
   // Get current branch name
-  const currentBranchName = branches.find(branch => branch.id === currentBranch)?.branchName || 'Unknown Branch'
+  const currentBranchName =
+    branches.find((branch) => branch.id === currentBranch)?.branchName || 'Unknown Branch';
 
   useEffect(() => {
-    const projectLabel = project?.name || 'Project'
-    const chapterLabel = chapterName || 'Chapter'
-    const modeLabel = isWriteMode ? ' (Editing)' : ''
+    const projectLabel = project?.name || 'Project';
+    const chapterLabel = chapterName || 'Chapter';
+    const modeLabel = isWriteMode ? ' (Editing)' : '';
 
     setBreadcrumbs([
       { label: 'Dashboard', path: '/dashboard' },
       { label: projectLabel, path: `/project/${projectId}` },
       { label: `${chapterLabel}${modeLabel}` }
-    ])
-  }, [project, projectId, chapterName, isWriteMode, setBreadcrumbs])
+    ]);
+  }, [project, projectId, chapterName, isWriteMode, setBreadcrumbs]);
 
-  const previousChapter = chapterId ? getPreviousChapter(chapterId) : null
+  const previousChapter = chapterId ? getPreviousChapter(chapterId) : null;
 
-  const nextChapter = chapterId ? getNextChapter(chapterId) : null
+  const nextChapter = chapterId ? getNextChapter(chapterId) : null;
 
   useEffect(() => {
     const fetchChapter = async () => {
-      if (!projectId || !chapterId || !config.serverUrl) {
-        setError('Chapter information is missing')
-        setLoading(false)
-        return
+      if (!projectId || !chapterId) {
+        setError('Chapter information is missing');
+        setLoading(false);
+        return;
       }
 
-      setLoading(true)
-      setError(null)
+      setLoading(true);
+      setError(null);
 
       try {
-        const chapterResponse = await fetch(`${config.serverUrl}/api/v1/user/data/chapter/get`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            project: projectId,
-            id: chapterId
-          })
-        })
+        const chapterData = await chaptersClient.getContent(chapterId, currentBranch || undefined);
 
-        if (!chapterResponse.ok) {
-          throw new Error(`Failed to fetch chapter: ${chapterResponse.status}`)
-        }
+        setChapterName(chapterData.name || '');
 
-        const chapterResult = await chapterResponse.json()
-
-        const chapter = chapterResult.data?.chapter || chapterResult.chapter
-
-        if (!chapter) {
-          throw new Error('Chapter not found')
-        }
-
-        setChapterName(chapter.name || '')
-
-        const localDraft = draftKey ? localStorage.getItem(draftKey) : null
+        const localDraft = draftKey ? localStorage.getItem(draftKey) : null;
 
         if (localDraft) {
           try {
-            const parsedDraft: EditorNode[] = JSON.parse(localDraft)
+            const parsedDraft: EditorNode[] = JSON.parse(localDraft);
 
             if (Array.isArray(parsedDraft)) {
-              setContent(parsedDraft)
-              showToast('Loaded from local draft', 'info')
-              return
+              setContent(parsedDraft);
+              showToast('Loaded from local draft', 'info');
+              return;
             }
 
-            localStorage.removeItem(draftKey)
+            localStorage.removeItem(draftKey);
           } catch (error) {
-            console.error('Failed to parse local chapter draft:', error)
+            console.error('Failed to parse local chapter draft:', error);
 
-            localStorage.removeItem(draftKey)
+            localStorage.removeItem(draftKey);
           }
         }
 
-        setContent(chapter.content || [])
+        setContent(chapterData.content || []);
       } catch (error) {
-        console.error('Failed to fetch chapter:', error)
+        console.error('Failed to fetch chapter:', error);
 
-        setError(error instanceof Error ? error.message : 'Failed to load chapter')
+        setError(error instanceof Error ? error.message : 'Failed to load chapter');
       } finally {
-        setLoading(false)
+        setLoading(false);
       }
-    }
+    };
 
-    fetchChapter()
-  }, [projectId, chapterId, draftKey])
+    fetchChapter();
+  }, [projectId, chapterId, draftKey, currentBranch]);
 
   const handlePrevious = () => {
     if (previousChapter) {
-      navigate(`/project/${projectId}/chapter/${previousChapter.id}?mode=${mode}`)
+      navigate(`/project/${projectId}/chapter/${previousChapter.id}?mode=${mode}`);
     }
-  }
+  };
 
   const handleNext = () => {
     if (nextChapter) {
-      navigate(`/project/${projectId}/chapter/${nextChapter.id}?mode=${mode}`)
+      navigate(`/project/${projectId}/chapter/${nextChapter.id}?mode=${mode}`);
     }
-  }
+  };
 
   // ToolKit Edit button:
   // Opens the popup for changing the chapter name.
   const handleEditChapterName = () => {
-    setError(null)
-    setEditChapterName(chapterName)
-    setShowEditModal(true)
-  }
+    setError(null);
+    setEditChapterName(chapterName);
+    setShowEditModal(true);
+  };
 
   // ChapterReader Edit button:
   // Keeps the original behavior of entering content edit mode.
   const handleEditContent = () => {
-    if (!projectId || !chapterId) return
+    if (!projectId || !chapterId) return;
 
-    navigate(`/project/${projectId}/chapter/${chapterId}?mode=write`)
-  }
+    navigate(`/project/${projectId}/chapter/${chapterId}?mode=write`);
+  };
 
   // ToolKit Add button:
   // Opens the new chapter page.
@@ -175,174 +156,147 @@ export default function Chapter() {
   // }
 
   const cancelEdit = () => {
-    if (updating) return
+    if (updating) return;
 
-    setShowEditModal(false)
-    setEditChapterName(chapterName)
-    setError(null)
-  }
+    setShowEditModal(false);
+    setEditChapterName(chapterName);
+    setError(null);
+  };
 
   const handleUpdateChapter = async () => {
     if (!chapterId || !config.serverUrl) {
-      setError('Chapter information is missing')
-      return
+      setError('Chapter information is missing');
+      return;
     }
 
-    const trimmedName = editChapterName.trim()
+    const trimmedName = editChapterName.trim();
 
     if (!trimmedName) {
-      setError('Chapter name is required')
-      return
+      setError('Chapter name is required');
+      return;
     }
 
-    setUpdating(true)
-    setError(null)
+    setUpdating(true);
+    setError(null);
 
     try {
-      const response = await fetch(`${config.serverUrl}/api/v1/user/data/chapter/update`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          id: chapterId,
-          name: trimmedName
-        })
-      })
+      await chaptersClient.update(chapterId, {
+        name: trimmedName
+      });
 
-      const result = await response.json()
+      setChapterName(trimmedName);
+      setEditChapterName(trimmedName);
+      setShowEditModal(false);
 
-      if (!response.ok) {
-        throw new Error(
-          result.error?.message || result.error || `Failed to update chapter: ${response.status}`
-        )
-      }
-
-      setChapterName(trimmedName)
-      setEditChapterName(trimmedName)
-      setShowEditModal(false)
-
-      showToast('Chapter name updated successfully', 'info')
+      showToast('Chapter name updated successfully', 'info');
     } catch (error) {
-      console.error('Failed to update chapter:', error)
+      console.error('Failed to update chapter:', error);
 
-      setError(error instanceof Error ? error.message : 'Failed to update chapter')
-      showToast('Failed to update chapter', 'alert')
+      setError(error instanceof Error ? error.message : 'Failed to update chapter');
+      showToast('Failed to update chapter', 'alert');
     } finally {
-      setUpdating(false)
+      setUpdating(false);
     }
-  }
+  };
 
   const handleDelete = async () => {
-    if (!chapterId || !projectId) return
+    if (!chapterId || !projectId) return;
 
     try {
-      await deleteChapter(chapterId)
+      await deleteChapter(chapterId);
 
-      showToast('Chapter deleted successfully', 'info')
-      navigate(`/project/${projectId}`)
+      showToast('Chapter deleted successfully', 'info');
+      navigate(`/project/${projectId}`);
     } catch (error) {
-      console.error('Failed to delete chapter:', error)
+      console.error('Failed to delete chapter:', error);
 
-      setError(error instanceof Error ? error.message : 'Failed to delete chapter')
-      showToast('Failed to delete chapter', 'alert')
+      setError(error instanceof Error ? error.message : 'Failed to delete chapter');
+      showToast('Failed to delete chapter', 'alert');
     }
-  }
+  };
 
   const handleSaveWithMessage = async () => {
-    if (!projectId || !chapterId || !config.serverUrl) {
-      setError('Chapter information is missing')
-      return
+    if (!projectId || !chapterId) {
+      setError('Chapter information is missing');
+      return;
     }
 
-    setSaving(true)
-    setError(null)
-    setShowSavePopover(false)
+    setSaving(true);
+    setError(null);
+    setShowSavePopover(false);
 
     try {
-      const response = await fetch(`${config.serverUrl}/api/v1/user/data/chapter/save`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          project: projectId,
-          id: chapterId,
-          content,
-          message: saveMessage.trim() || undefined,
-          branchId: currentBranch || undefined
-        })
-      })
-
-      const result = await response.json()
-
-      if (!response.ok) {
-        throw new Error(
-          result.error?.message || result.error || `Failed to save chapter: ${response.status}`
-        )
-      }
+      await chaptersClient.saveContent(chapterId, {
+        project: projectId,
+        projectId,
+        id: chapterId,
+        content,
+        message: saveMessage.trim() || undefined,
+        branchId: currentBranch || undefined,
+        branch: currentBranch || undefined
+      });
 
       if (draftKey) {
-        localStorage.removeItem(draftKey)
+        localStorage.removeItem(draftKey);
       }
 
-      showToast('Chapter saved successfully', 'info')
-      navigate(`/project/${projectId}/chapter/${chapterId}?mode=read`)
+      showToast('Chapter saved successfully', 'info');
+      navigate(`/project/${projectId}/chapter/${chapterId}?mode=read`);
     } catch (error) {
-      console.error('Failed to save chapter:', error)
+      console.error('Failed to save chapter:', error);
 
-      setError(error instanceof Error ? error.message : 'Failed to save chapter')
-      showToast('Failed to save chapter', 'alert')
+      setError(error instanceof Error ? error.message : 'Failed to save chapter');
+      showToast('Failed to save chapter', 'alert');
     } finally {
-      setSaving(false)
+      setSaving(false);
     }
-  }
+  };
 
   const handleCancelSave = () => {
-    setShowSavePopover(false)
-    setSaveMessage('')
-  }
+    setShowSavePopover(false);
+    setSaveMessage('');
+  };
 
   const handleCancel = () => {
     if (draftKey && localStorage.getItem(draftKey)) {
-      localStorage.removeItem(draftKey)
-      showToast('Draft discarded', 'info')
+      localStorage.removeItem(draftKey);
+      showToast('Draft discarded', 'info');
     }
 
-    navigate(`/project/${projectId}/chapter/${chapterId}?mode=read`)
-  }
+    navigate(`/project/${projectId}/chapter/${chapterId}?mode=read`);
+  };
 
   const handleContentChange = (value: string) => {
     try {
-      const parsedContent: EditorNode[] = JSON.parse(value)
+      const parsedContent: EditorNode[] = JSON.parse(value);
 
-      setContent(parsedContent)
-      setError(null)
+      setContent(parsedContent);
+      setError(null);
 
       if (draftKey) {
-        localStorage.setItem(draftKey, JSON.stringify(parsedContent))
+        localStorage.setItem(draftKey, JSON.stringify(parsedContent));
       }
     } catch (error) {
-      console.error('Failed to parse editor content:', error)
+      console.error('Failed to parse editor content:', error);
 
-      setError('Failed to process editor content')
+      setError('Failed to process editor content');
     }
-  }
+  };
 
   const handleLocalSave = () => {
     if (draftKey) {
-      localStorage.setItem(draftKey, JSON.stringify(content))
-      showToast('Saved to local storage', 'info')
+      localStorage.setItem(draftKey, JSON.stringify(content));
+      showToast('Saved to local storage', 'info');
     }
-  }
+  };
 
   const handleCommit = () => {
-    setShowSavePopover(true)
-    setSaveMessage('')
-  }
+    setShowSavePopover(true);
+    setSaveMessage('');
+  };
 
   return (
-    <Page alignment="default" className="mx-auto max-w-4xl min-h-[70vh]">
+    <Page variant="default" className="mx-auto max-w-4xl min-h-[70vh]">
       <div className="mb-6 flex items-start justify-between">
         <div>
           <BackLink fallbackPath={`/project/${projectId}`} />
@@ -458,7 +412,7 @@ export default function Chapter() {
           Saving chapter...
         </div>
       )}
-      
+
       {loading ? (
         <div className="py-10 text-center text-muted-foreground">Loading chapter...</div>
       ) : error && !content.length ? (
@@ -479,5 +433,5 @@ export default function Chapter() {
         />
       )}
     </Page>
-  )
+  );
 }

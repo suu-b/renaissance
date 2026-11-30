@@ -1,19 +1,20 @@
 /* Bundling Poppins locally 'cause google's imports get blocked in AppImage */
-@import "@fontsource/poppins/300.css";
-@import "@fontsource/poppins/400.css";
-@import "@fontsource/poppins/500.css";
-@import "@fontsource/poppins/600.css";
-@import "@fontsource/poppins/700.css";
+@import '@fontsource/poppins/300.css';
+@import '@fontsource/poppins/400.css';
+@import '@fontsource/poppins/500.css';
+@import '@fontsource/poppins/600.css';
+@import '@fontsource/poppins/700.css';
 
-@import "tailwindcss";
+@import 'tailwindcss';
 
 * {
-    box-sizing: border-box;
+  box-sizing: border-box;
 }
 
-html, body {
-    margin: 0;
-    padding: 0;
+html,
+body {
+  margin: 0;
+  padding: 0;
 }
 
 :root {
@@ -37,7 +38,9 @@ html, body {
   --radius-lg: 1rem;
 }
 
-::selection { background: var(--primary);}
+::selection {
+  background: var(--primary);
+}
 
 /* Custom scrollbar styling */
 ::-webkit-scrollbar {

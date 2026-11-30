@@ -85,10 +85,10 @@ The local server aligns strictly with `docs/database/local-schema-design.dbml`:
 
 ### 5.1 System 
 
-| Method | Path | Description |
-| :--- | :--- | :--- |
-| `GET` | `/health` | Server health and readiness check. |
-| `POST` | `/migrate` | Run database migrations. |
+| Method | Path       | Description                        |
+| :----- | :--------- | :--------------------------------- |
+| `GET`  | `/health`  | Server health and readiness check. |
+| `POST` | `/migrate` | Run database migrations.           |
 
 ---
 
@@ -98,10 +98,10 @@ Base URL: `/api/v1` from here on:
 
 Manages the local profile record.
 
-| Method | Path | Description | Payload / Query |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/user` | Get the local user profile. | - |
-| `PATCH` | `/user` | Update display name. | Body: `{ displayName: string }` |
+| Method  | Path    | Description                 | Payload / Query                 |
+| :------ | :------ | :-------------------------- | :------------------------------ |
+| `GET`   | `/user` | Get the local user profile. | -                               |
+| `PATCH` | `/user` | Update display name.        | Body: `{ displayName: string }` |
 
 ---
 
@@ -109,13 +109,13 @@ Manages the local profile record.
 
 Manages workspaces that contain user projects.
 
-| Method | Path | Description | Payload / Query |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/workspaces` | List all workspaces. | Query: `limit?`, `offset?` |
-| `POST` | `/workspaces` | Create a workspace. | Body: `{ name: string }` |
-| `GET` | `/workspaces/:id` | Get workspace by ID. | - |
-| `PATCH` | `/workspaces/:id` | Rename workspace. | Body: `{ name: string }` |
-| `DELETE` | `/workspaces/:id` | Delete workspace (cascades to projects, branches, chapters). | - |
+| Method   | Path              | Description                                                  | Payload / Query            |
+| :------- | :---------------- | :----------------------------------------------------------- | :------------------------- |
+| `GET`    | `/workspaces`     | List all workspaces.                                         | Query: `limit?`, `offset?` |
+| `POST`   | `/workspaces`     | Create a workspace.                                          | Body: `{ name: string }`   |
+| `GET`    | `/workspaces/:id` | Get workspace by ID.                                         | -                          |
+| `PATCH`  | `/workspaces/:id` | Rename workspace.                                            | Body: `{ name: string }`   |
+| `DELETE` | `/workspaces/:id` | Delete workspace (cascades to projects, branches, chapters). | -                          |
 
 ---
 
@@ -123,15 +123,15 @@ Manages workspaces that contain user projects.
 
 Manages projects, their database records, and their underlying Git repositories.
 
-| Method | Path | Description | Payload / Query |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/projects` | List projects. | Query: `workspaceId` (required), `limit?`, `offset?`, `sort?` |
-| `POST` | `/projects/search` | Search/filter projects. | Body: `{ workspaceId, filters?, sort?, limit?, offset?, fields? }` |
-| `POST` | `/projects` | Create a new project. | Body: `{ workspaceId: string, name: string, description?: string }`<br>• Creates project directory<br>• Initializes Git repo (`git init`)<br>• Creates default branch ("main") in DB & Git<br>• Inserts DB record |
-| `GET` | `/projects/:id` | Get project details. | - |
-| `PATCH` | `/projects/:id` | Update project metadata. | Body: `{ name?: string, description?: string }` |
-| `DELETE` | `/projects/:id` | Delete project. | • Cascades DB records<br>• Cleans up project filesystem directory |
-| `GET` | `/projects/:id/history` | Get Git commit history for project. | Query: `branch?`, `limit?` |
+| Method   | Path                    | Description                         | Payload / Query                                                                                                                                                                                                   |
+| :------- | :---------------------- | :---------------------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/projects`             | List projects.                      | Query: `workspaceId` (required), `limit?`, `offset?`, `sort?`                                                                                                                                                     |
+| `POST`   | `/projects/search`      | Search/filter projects.             | Body: `{ workspaceId, filters?, sort?, limit?, offset?, fields? }`                                                                                                                                                |
+| `POST`   | `/projects`             | Create a new project.               | Body: `{ workspaceId: string, name: string, description?: string }`<br>• Creates project directory<br>• Initializes Git repo (`git init`)<br>• Creates default branch ("main") in DB & Git<br>• Inserts DB record |
+| `GET`    | `/projects/:id`         | Get project details.                | -                                                                                                                                                                                                                 |
+| `PATCH`  | `/projects/:id`         | Update project metadata.            | Body: `{ name?: string, description?: string }`                                                                                                                                                                   |
+| `DELETE` | `/projects/:id`         | Delete project.                     | • Cascades DB records<br>• Cleans up project filesystem directory                                                                                                                                                 |
+| `GET`    | `/projects/:id/history` | Get Git commit history for project. | Query: `branch?`, `limit?`                                                                                                                                                                                        |
 
 ---
 
@@ -139,13 +139,13 @@ Manages projects, their database records, and their underlying Git repositories.
 
 Manages branch metadata in SQLite and branch tracking in Git.
 
-| Method | Path | Description | Payload / Query |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/branches` | List all branches for a project. | Query: `projectId: string` |
-| `POST` | `/branches` | Create a new branch. | Body: `{ projectId: string, name: string, fromBranch?: string }`<br>• Creates Git branch<br>• Records branch in DB |
-| `DELETE` | `/branches/:id` | Delete a branch. | • Checks against deleting the default branch<br>• Deletes Git branch & DB record |
-| `POST` | `/branches/diff` | Get changed files and diff between two branches. | Body: `{ projectId: string, base: string, target: string }` |
-| `POST` | `/branches/merge` | Merge one branch into another. | Body: `{ projectId: string, source: string, target: string }` |
+| Method   | Path              | Description                                      | Payload / Query                                                                                                    |
+| :------- | :---------------- | :----------------------------------------------- | :----------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/branches`       | List all branches for a project.                 | Query: `projectId: string`                                                                                         |
+| `POST`   | `/branches`       | Create a new branch.                             | Body: `{ projectId: string, name: string, fromBranch?: string }`<br>• Creates Git branch<br>• Records branch in DB |
+| `DELETE` | `/branches/:id`   | Delete a branch.                                 | • Checks against deleting the default branch<br>• Deletes Git branch & DB record                                   |
+| `POST`   | `/branches/diff`  | Get changed files and diff between two branches. | Body: `{ projectId: string, base: string, target: string }`                                                        |
+| `POST`   | `/branches/merge` | Merge one branch into another.                   | Body: `{ projectId: string, source: string, target: string }`                                                      |
 
 ---
 
@@ -153,15 +153,15 @@ Manages branch metadata in SQLite and branch tracking in Git.
 
 Separates SQLite metadata from Git content operations.
 
-| Method | Path | Description | Payload / Query |
-| :--- | :--- | :--- | :--- |
-| `GET` | `/chapters` | List chapters in a project (metadata only). | Query: `projectId: string` |
-| `POST` | `/chapters` | Create a new chapter. | Body: `{ projectId: string, name: string, content?: string }`<br>• Inserts DB record<br>• Creates initial file on disk<br>• Commits creation to Git |
-| `GET` | `/chapters/:id` | Get chapter metadata. | - |
-| `PATCH` | `/chapters/:id` | Update chapter metadata (e.g. rename). | Body: `{ name: string }` |
-| `DELETE` | `/chapters/:id` | Delete a single chapter. | • Removes chapter file from disk & commits deletion<br>• Deletes DB record |
-| `POST` | `/chapters/bulk-delete` | Bulk delete multiple chapters. | Body: `{ ids: string[] }` |
-| `GET` | `/chapters/:id/content` | Read chapter document content. | Query: `branch?` (defaults to current/main branch) |
-| `PUT` | `/chapters/:id/content` | Save chapter content and commit to Git. | Body: `{ content: string, message: string, branch?: string }` |
-| `GET` | `/chapters/:id/diff` | Get commit diff for a chapter file. | Query: `commitHash: string` |
+| Method   | Path                    | Description                                 | Payload / Query                                                                                                                                     |
+| :------- | :---------------------- | :------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/chapters`             | List chapters in a project (metadata only). | Query: `projectId: string`                                                                                                                          |
+| `POST`   | `/chapters`             | Create a new chapter.                       | Body: `{ projectId: string, name: string, content?: string }`<br>• Inserts DB record<br>• Creates initial file on disk<br>• Commits creation to Git |
+| `GET`    | `/chapters/:id`         | Get chapter metadata.                       | -                                                                                                                                                   |
+| `PATCH`  | `/chapters/:id`         | Update chapter metadata (e.g. rename).      | Body: `{ name: string }`                                                                                                                            |
+| `DELETE` | `/chapters/:id`         | Delete a single chapter.                    | • Removes chapter file from disk & commits deletion<br>• Deletes DB record                                                                          |
+| `POST`   | `/chapters/bulk-delete` | Bulk delete multiple chapters.              | Body: `{ ids: string[] }`                                                                                                                           |
+| `GET`    | `/chapters/:id/content` | Read chapter document content.              | Query: `branch?` (defaults to current/main branch)                                                                                                  |
+| `PUT`    | `/chapters/:id/content` | Save chapter content and commit to Git.     | Body: `{ content: string, message: string, branch?: string }`                                                                                       |
+| `GET`    | `/chapters/:id/diff`    | Get commit diff for a chapter file.         | Query: `commitHash: string`                                                                                                                         |
 

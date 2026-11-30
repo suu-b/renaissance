@@ -1,24 +1,29 @@
-import { useState, useEffect } from 'react'
-import { HashRouter, Routes, Route, useLocation } from 'react-router-dom'
-import { FiLayout, FiFolder, FiGrid } from 'react-icons/fi'
+import { useState, useEffect } from 'react';
+import { HashRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { FiLayout, FiFolder, FiGrid } from 'react-icons/fi';
 // import { FiCompass, FiBook } from "react-icons/fi" // Commented out since sidebar items are disabled
 
-import Welcome from './pages/Welcome'
-import Dashboard from './pages/Dashboard'
-import NewProject from './pages/NewProject'
-import NewChapter from './pages/NewChapter'
-import CommitDiff from './pages/CommitDiff'
+import Welcome from './pages/Welcome';
+import Dashboard from './pages/Dashboard';
+import NewProject from './pages/NewProject';
+import NewChapter from './pages/NewChapter';
+import CommitDiff from './pages/CommitDiff';
 
-import TopBar from './components/common/TopBar'
-import Sidebar, { SidebarItem } from './components/common/Sidebar'
-import Project from './pages/Project'
-import Projects from './pages/Projects'
-import Chapter from './pages/Chapter'
-import ProjectLayout from './pages/ProjectLayout'
-import { BreadcrumbProvider, useBreadcrumb, type BreadcrumbItem } from './context/BreadcrumbContext'
+import TopBar from './components/common/TopBar';
+import Sidebar, { SidebarItem } from './components/common/Sidebar';
+import Project from './pages/Project';
+import Projects from './pages/Projects';
+import Chapter from './pages/Chapter';
+import ProjectLayout from './pages/ProjectLayout';
+import {
+  BreadcrumbProvider,
+  useBreadcrumb,
+  type BreadcrumbItem
+} from './context/BreadcrumbContext';
+import { config } from './config';
 
 function App(): React.JSX.Element {
-  const [isSidebarExpanded, setIsSidebarExpanded] = useState(false)
+  const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
   const sidebarItems: SidebarItem[] = [
     {
       title: 'Dashboard',
@@ -45,7 +50,7 @@ function App(): React.JSX.Element {
     //   path: "/documentation",
     //   icon: <FiBook />
     // }
-  ]
+  ];
 
   return (
     <HashRouter>
@@ -55,7 +60,7 @@ function App(): React.JSX.Element {
         setIsSidebarExpanded={setIsSidebarExpanded}
       />
     </HashRouter>
-  )
+  );
 }
 
 function AppContent({
@@ -63,67 +68,69 @@ function AppContent({
   isSidebarExpanded,
   setIsSidebarExpanded
 }: {
-  sidebarItems: SidebarItem[]
-  isSidebarExpanded: boolean
-  setIsSidebarExpanded: (expanded: boolean) => void
+  sidebarItems: SidebarItem[];
+  isSidebarExpanded: boolean;
+  setIsSidebarExpanded: (expanded: boolean) => void;
 }): React.JSX.Element {
-  const location = useLocation()
-  const { setBreadcrumbs } = useBreadcrumb()
+  const location = useLocation();
+  const { setBreadcrumbs } = useBreadcrumb();
 
   useEffect(() => {
-    const path = location.pathname
+    const path = location.pathname;
 
     if (path === '/dashboard') {
-      setBreadcrumbs([{ label: 'Dashboard' }])
+      setBreadcrumbs([{ label: 'Dashboard' }]);
     } else if (path === '/projects' || path === '/my-projects') {
-      setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Projects' }])
+      setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Projects' }]);
     } else if (path === '/new-project') {
-      setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'New Project' }])
+      setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'New Project' }]);
     } else if (path.startsWith('/project/')) {
-      const segments = path.split('/').filter(Boolean)
-      const projectId = segments[1]
+      const segments = path.split('/').filter(Boolean);
+      const projectId = segments[1];
 
       if (segments.length > 2 && segments[2] === 'new-chapter') {
         setBreadcrumbs([
           { label: 'Dashboard', path: '/dashboard' },
           { label: 'Project', path: `/project/${projectId}` },
           { label: 'New Chapter' }
-        ])
+        ]);
       } else if (segments.length > 2 && segments[2] === 'chapter') {
         setBreadcrumbs([
           { label: 'Dashboard', path: '/dashboard' },
           { label: 'Project', path: `/project/${projectId}` },
           { label: 'Chapter' }
-        ])
+        ]);
       } else if (segments.length > 2 && segments[2] === 'diff') {
         setBreadcrumbs([
           { label: 'Dashboard', path: '/dashboard' },
           { label: 'Project', path: `/project/${projectId}` },
           { label: 'Milestone Diff' }
-        ])
+        ]);
       } else {
-        setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Project' }])
+        setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Project' }]);
       }
     } else {
-      setBreadcrumbs([])
+      setBreadcrumbs([]);
     }
-  }, [location, setBreadcrumbs])
+  }, [location, setBreadcrumbs]);
 
-  const isWelcomePage = location.pathname === '/'
+  const isWelcomePage = location.pathname === '/';
 
   if (isWelcomePage) {
     return (
       <Routes>
         <Route path="/" element={<Welcome />} />
       </Routes>
-    )
+    );
   }
 
   return (
     <div className="flex flex-col h-screen">
       <TopBar onMenuClick={() => setIsSidebarExpanded(!isSidebarExpanded)} />
       <div className="flex flex-1 overflow-hidden">
-        <Sidebar items={sidebarItems} isExpanded={isSidebarExpanded} />
+        {config.ENABLE_NAVIGATION && (
+          <Sidebar items={sidebarItems} isExpanded={isSidebarExpanded} />
+        )}
         <main className="flex-1 overflow-auto transition-all duration-500 ease-in-out">
           <Routes>
             <Route path="/" element={<Welcome />} />
@@ -141,7 +148,7 @@ function AppContent({
         </main>
       </div>
     </div>
-  )
+  );
 }
 
 function AppWithProvider({
@@ -149,9 +156,9 @@ function AppWithProvider({
   isSidebarExpanded,
   setIsSidebarExpanded
 }: {
-  sidebarItems: SidebarItem[]
-  isSidebarExpanded: boolean
-  setIsSidebarExpanded: (expanded: boolean) => void
+  sidebarItems: SidebarItem[];
+  isSidebarExpanded: boolean;
+  setIsSidebarExpanded: (expanded: boolean) => void;
 }): React.JSX.Element {
   return (
     <BreadcrumbProvider>
@@ -161,7 +168,7 @@ function AppWithProvider({
         setIsSidebarExpanded={setIsSidebarExpanded}
       />
     </BreadcrumbProvider>
-  )
+  );
 }
 
-export default App
+export default App;

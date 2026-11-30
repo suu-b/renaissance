@@ -7,10 +7,10 @@ import { branchRouter } from "./branches/branch-router.js";
 import { chapterRouter } from "./chapters/chapter-router.js";
 
 export async function router(app: FastifyInstance) {
-    await app.register(userRouter, { prefix: "/user" });
-    await app.register(userRouter, { prefix: "/users" });
-    await app.register(workspaceRouter, { prefix: "/workspaces" });
-    await app.register(projectRouter, { prefix: "/projects" });
-    await app.register(branchRouter, { prefix: "/branches" });
-    await app.register(chapterRouter, { prefix: "/chapters" });
+  await app.register(userRouter, { prefix: "/user" });
+  await app.register(userRouter, { prefix: "/users" });
+  await app.register(workspaceRouter, { prefix: "/workspaces" });
+  await app.register(projectRouter, { prefix: "/projects" });
+  await app.register(branchRouter, { prefix: "/branches" });
+  await app.register(chapterRouter, { prefix: "/chapters" });
 }

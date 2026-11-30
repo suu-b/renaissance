@@ -4,7 +4,7 @@
 export class OAuthService {
   private static instance: OAuthService;
 
-  private constructor() { }
+  private constructor() {}
 
   static getInstance(): OAuthService {
     if (!OAuthService.instance) {

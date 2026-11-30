@@ -1,6 +1,6 @@
-import React, { useState, useRef, useEffect } from 'react'
-import { cva, type VariantProps } from 'class-variance-authority'
-import { FiChevronDown } from 'react-icons/fi'
+import React, { useState, useRef, useEffect } from 'react';
+import { cva, type VariantProps } from 'class-variance-authority';
+import { FiChevronDown } from 'react-icons/fi';
 
 const dropdownVariants = cva('relative', {
   variants: {
@@ -12,7 +12,7 @@ const dropdownVariants = cva('relative', {
   defaultVariants: {
     variant: 'default'
   }
-})
+});
 
 const inputVariants = cva(
   'bg-transparent border border-border rounded-lg font-sans text-sm px-4 py-3 transition-all duration-200 ease-out focus:outline-none placeholder:text-muted placeholder:opacity-60',
@@ -27,18 +27,18 @@ const inputVariants = cva(
       variant: 'default'
     }
   }
-)
+);
 
 type SearchableDropdownProps = VariantProps<typeof dropdownVariants> & {
-  options: string[]
-  value?: string
-  defaultIndex?: number
-  placeholder?: string
-  disabled?: boolean
-  onSelect?: (value: string) => void
-  className?: string
-  inputClassName?: string
-}
+  options: string[];
+  value?: string;
+  defaultIndex?: number;
+  placeholder?: string;
+  disabled?: boolean;
+  onSelect?: (value: string) => void;
+  className?: string;
+  inputClassName?: string;
+};
 
 export default function SearchableDropdown({
   options,
@@ -51,79 +51,79 @@ export default function SearchableDropdown({
   className,
   inputClassName
 }: SearchableDropdownProps) {
-  const [isOpen, setIsOpen] = useState(false)
+  const [isOpen, setIsOpen] = useState(false);
 
   const [searchTerm, setSearchTerm] = useState(
     value ?? (defaultIndex !== undefined ? (options[defaultIndex] ?? '') : '')
-  )
+  );
 
-  const [filteredOptions, setFilteredOptions] = useState<string[]>(options)
+  const [filteredOptions, setFilteredOptions] = useState<string[]>(options);
 
-  const dropdownRef = useRef<HTMLDivElement>(null)
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Update selected value when parent value changes
   useEffect(() => {
     if (value !== undefined) {
-      setSearchTerm(value)
+      setSearchTerm(value);
     }
-  }, [value])
+  }, [value]);
 
   // Keep filtered options in sync when the options prop itself changes
   useEffect(() => {
-    setFilteredOptions(options)
-  }, [options])
+    setFilteredOptions(options);
+  }, [options]);
 
   // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setIsOpen(false)
+        setIsOpen(false);
       }
-    }
+    };
 
-    document.addEventListener('mousedown', handleClickOutside)
+    document.addEventListener('mousedown', handleClickOutside);
 
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside)
-    }
-  }, [])
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, []);
 
   const handleSelect = (option: string) => {
-    setSearchTerm(option)
-    setIsOpen(false)
-    onSelect?.(option)
-  }
+    setSearchTerm(option);
+    setIsOpen(false);
+    onSelect?.(option);
+  };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const nextValue = e.target.value
-    setSearchTerm(nextValue)
-    setIsOpen(true)
+    const nextValue = e.target.value;
+    setSearchTerm(nextValue);
+    setIsOpen(true);
     setFilteredOptions(
       options.filter((option) => option.toLowerCase().includes(nextValue.toLowerCase()))
-    )
-  }
+    );
+  };
 
   const handleToggle = () => {
-    if (disabled) return
+    if (disabled) return;
 
-    const nextIsOpen = !isOpen
+    const nextIsOpen = !isOpen;
 
-    setIsOpen(nextIsOpen)
+    setIsOpen(nextIsOpen);
 
     // Show all options when opening
     if (nextIsOpen) {
-      setFilteredOptions(options)
+      setFilteredOptions(options);
     }
-  }
+  };
 
   const handleFocus = () => {
-    if (disabled) return
+    if (disabled) return;
 
-    setIsOpen(true)
+    setIsOpen(true);
 
     // Show all options when focusing
-    setFilteredOptions(options)
-  }
+    setFilteredOptions(options);
+  };
 
   return (
     <div ref={dropdownRef} className={`${dropdownVariants({ variant })} ${className ?? ''}`}>
@@ -167,5 +167,5 @@ export default function SearchableDropdown({
         </div>
       )}
     </div>
-  )
+  );
 }

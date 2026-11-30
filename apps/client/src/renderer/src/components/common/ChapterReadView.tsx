@@ -1,18 +1,18 @@
-import ChapterReader from "../ui/ChapterReader"
+import ChapterReader from '../ui/ChapterReader';
 
 type EditorNode = {
-  type: string
-  children: Array<{ text: string }>
-}
+  type: string;
+  children: Array<{ text: string }>;
+};
 
 type ChapterReadViewProps = {
-  title: string
-  content: EditorNode[]
-  chapterNumber: number
-  totalChapters: number
-  onPrevious: () => void
-  onNext: () => void
-}
+  title: string;
+  content: EditorNode[];
+  chapterNumber: number;
+  totalChapters: number;
+  onPrevious: () => void;
+  onNext: () => void;
+};
 
 export default function ChapterReadView({
   title,
@@ -20,7 +20,7 @@ export default function ChapterReadView({
   chapterNumber,
   totalChapters,
   onPrevious,
-  onNext,
+  onNext
 }: ChapterReadViewProps) {
   return (
     <ChapterReader
@@ -31,5 +31,5 @@ export default function ChapterReadView({
       onPrevious={onPrevious}
       onNext={onNext}
     />
-  )
+  );
 }

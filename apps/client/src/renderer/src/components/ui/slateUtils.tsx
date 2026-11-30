@@ -1,99 +1,89 @@
-import type { JSX } from "react"
-import { Editor, Transforms, Element as SlateElement } from "slate"
-import type { RenderElementProps, RenderLeafProps } from "slate-react"
-import type { CustomEditor, CustomElement, FormattedText } from "../../types/slate"
+import type { JSX } from 'react';
+import { Editor, Transforms, Element as SlateElement } from 'slate';
+import type { RenderElementProps, RenderLeafProps } from 'slate-react';
+import type { CustomEditor, CustomElement, FormattedText } from '../../types/slate';
 
-const LIST_TYPES = ["bulleted-list", "numbered-list"]
+const LIST_TYPES = ['bulleted-list', 'numbered-list'];
 
 export const isMarkActive = (
   editor: CustomEditor | Editor,
-  format: keyof Omit<FormattedText, "text">
+  format: keyof Omit<FormattedText, 'text'>
 ): boolean => {
-  const marks = Editor.marks(editor) as Record<string, boolean> | null
-  return marks ? marks[format] === true : false
-}
+  const marks = Editor.marks(editor) as Record<string, boolean> | null;
+  return marks ? marks[format] === true : false;
+};
 
 export const toggleMark = (
   editor: CustomEditor | Editor,
-  format: keyof Omit<FormattedText, "text">
+  format: keyof Omit<FormattedText, 'text'>
 ): void => {
-  const isActive = isMarkActive(editor, format)
+  const isActive = isMarkActive(editor, format);
   if (isActive) {
-    Editor.removeMark(editor, format)
+    Editor.removeMark(editor, format);
   } else {
-    Editor.addMark(editor, format, true)
+    Editor.addMark(editor, format, true);
   }
-}
+};
 
-export const isBlockActive = (
-  editor: CustomEditor | Editor,
-  format: string
-): boolean => {
-  const { selection } = editor
-  if (!selection) return false
+export const isBlockActive = (editor: CustomEditor | Editor, format: string): boolean => {
+  const { selection } = editor;
+  if (!selection) return false;
 
   const [match] = Array.from(
     Editor.nodes(editor, {
       at: Editor.unhangRange(editor, selection),
       match: (n) =>
-        !Editor.isEditor(n) &&
-        SlateElement.isElement(n) &&
-        (n as CustomElement).type === format,
+        !Editor.isEditor(n) && SlateElement.isElement(n) && (n as CustomElement).type === format
     })
-  )
+  );
 
-  return !!match
-}
+  return !!match;
+};
 
-export const toggleBlock = (
-  editor: CustomEditor | Editor,
-  format: string
-): void => {
-  const isActive = isBlockActive(editor, format)
-  const isList = LIST_TYPES.includes(format)
+export const toggleBlock = (editor: CustomEditor | Editor, format: string): void => {
+  const isActive = isBlockActive(editor, format);
+  const isList = LIST_TYPES.includes(format);
 
   Transforms.unwrapNodes(editor, {
     match: (n) =>
       !Editor.isEditor(n) &&
       SlateElement.isElement(n) &&
       LIST_TYPES.includes((n as CustomElement).type),
-    split: true,
-  })
+    split: true
+  });
 
   const newProperties: Partial<CustomElement> = {
-    type: (isActive ? "paragraph" : isList ? "list-item" : format) as any,
-  }
+    type: (isActive ? 'paragraph' : isList ? 'list-item' : format) as any
+  };
 
-  Transforms.setNodes<CustomElement>(editor, newProperties)
+  Transforms.setNodes<CustomElement>(editor, newProperties);
 
   if (!isActive && isList) {
-    const block: CustomElement = { type: format as any, children: [] }
-    Transforms.wrapNodes(editor, block)
+    const block: CustomElement = { type: format as any, children: [] };
+    Transforms.wrapNodes(editor, block);
   }
-}
+};
 
 export const renderElement = ({
   attributes,
   children,
-  element,
+  element
 }: RenderElementProps): JSX.Element => {
-  const customElement = element as CustomElement
+  const customElement = element as CustomElement;
   const alignClass = customElement.align
-    ? customElement.align === "center"
-      ? "text-center"
-      : customElement.align === "right"
-      ? "text-right"
-      : customElement.align === "justify"
-      ? "text-justify"
-      : "text-left"
-    : ""
+    ? customElement.align === 'center'
+      ? 'text-center'
+      : customElement.align === 'right'
+        ? 'text-right'
+        : customElement.align === 'justify'
+          ? 'text-justify'
+          : 'text-left'
+    : '';
 
-  const borderClass = customElement.showBorders
-    ? "border p-1 border-foreground/30 rounded"
-    : ""
+  const borderClass = customElement.showBorders ? 'border p-1 border-foreground/30 rounded' : '';
 
   switch (customElement.type) {
-    case "heading1":
+    case 'heading1':
       return (
         <h1
           {...attributes}
@@ -101,8 +91,8 @@ export const renderElement = ({
         >
           {children}
         </h1>
-      )
-    case "heading2":
+      );
+    case 'heading2':
       return (
         <h2
           {...attributes}
@@ -110,8 +100,8 @@ export const renderElement = ({
         >
           {children}
         </h2>
-      )
-    case "heading3":
+      );
+    case 'heading3':
       return (
         <h3
           {...attributes}
@@ -119,8 +109,8 @@ export const renderElement = ({
         >
           {children}
         </h3>
-      )
-    case "bulleted-list":
+      );
+    case 'bulleted-list':
       return (
         <ul
           {...attributes}
@@ -128,8 +118,8 @@ export const renderElement = ({
         >
           {children}
         </ul>
-      )
-    case "numbered-list":
+      );
+    case 'numbered-list':
       return (
         <ol
           {...attributes}
@@ -137,14 +127,14 @@ export const renderElement = ({
         >
           {children}
         </ol>
-      )
-    case "list-item":
+      );
+    case 'list-item':
       return (
         <li {...attributes} className={`${alignClass} ${borderClass}`}>
           {children}
         </li>
-      )
-    case "code-block":
+      );
+    case 'code-block':
       return (
         <pre
           {...attributes}
@@ -152,8 +142,8 @@ export const renderElement = ({
         >
           <code>{children}</code>
         </pre>
-      )
-    case "paragraph":
+      );
+    case 'paragraph':
     default:
       return (
         <p
@@ -162,66 +152,56 @@ export const renderElement = ({
         >
           {children}
         </p>
-      )
+      );
   }
-}
+};
 
-export const renderLeaf = ({
-  attributes,
-  children,
-  leaf,
-}: RenderLeafProps): JSX.Element => {
-  const formattedLeaf = leaf as FormattedText
+export const renderLeaf = ({ attributes, children, leaf }: RenderLeafProps): JSX.Element => {
+  const formattedLeaf = leaf as FormattedText;
 
   if (formattedLeaf.bold) {
-    children = <strong className="font-bold">{children}</strong>
+    children = <strong className="font-bold">{children}</strong>;
   }
   if (formattedLeaf.italic) {
-    children = <em className="italic">{children}</em>
+    children = <em className="italic">{children}</em>;
   }
   if (formattedLeaf.underline) {
-    children = <u className="underline">{children}</u>
+    children = <u className="underline">{children}</u>;
   }
   if (formattedLeaf.highlight) {
-    children = (
-      <mark className="bg-primary/30 text-foreground px-0.5 rounded">
-        {children}
-      </mark>
-    )
+    children = <mark className="bg-primary/30 text-foreground px-0.5 rounded">{children}</mark>;
   }
   if (formattedLeaf.code) {
     children = (
       <code className="bg-foreground/5 font-mono text-xs px-1.5 py-0.5 rounded border border-foreground/10">
         {children}
       </code>
-    )
+    );
   }
 
-  return <span {...attributes}>{children}</span>
-}
+  return <span {...attributes}>{children}</span>;
+};
 
 export const toggleMarks = {
   toggleMark,
-  isMarkActive,
-}
+  isMarkActive
+};
 
 export const toggleBlocks = {
-  toggleHeading1: (editor: CustomEditor | Editor) => toggleBlock(editor, "heading1"),
-  toggleHeading2: (editor: CustomEditor | Editor) => toggleBlock(editor, "heading2"),
-  toggleHeading3: (editor: CustomEditor | Editor) => toggleBlock(editor, "heading3"),
-  toggleParagraph: (editor: CustomEditor | Editor) => toggleBlock(editor, "paragraph"),
-  toggleCodeBlock: (editor: CustomEditor | Editor) => toggleBlock(editor, "code-block"),
-  insertHeading1: (editor: CustomEditor | Editor) => toggleBlock(editor, "heading1"),
-  insertHeading2: (editor: CustomEditor | Editor) => toggleBlock(editor, "heading2"),
-  insertHeading3: (editor: CustomEditor | Editor) => toggleBlock(editor, "heading3"),
-  insertParagraph: (editor: CustomEditor | Editor) => toggleBlock(editor, "paragraph"),
-  insertCodeBlock: (editor: CustomEditor | Editor) => toggleBlock(editor, "code-block"),
-  isBlockActive,
-}
+  toggleHeading1: (editor: CustomEditor | Editor) => toggleBlock(editor, 'heading1'),
+  toggleHeading2: (editor: CustomEditor | Editor) => toggleBlock(editor, 'heading2'),
+  toggleHeading3: (editor: CustomEditor | Editor) => toggleBlock(editor, 'heading3'),
+  toggleParagraph: (editor: CustomEditor | Editor) => toggleBlock(editor, 'paragraph'),
+  toggleCodeBlock: (editor: CustomEditor | Editor) => toggleBlock(editor, 'code-block'),
+  insertHeading1: (editor: CustomEditor | Editor) => toggleBlock(editor, 'heading1'),
+  insertHeading2: (editor: CustomEditor | Editor) => toggleBlock(editor, 'heading2'),
+  insertHeading3: (editor: CustomEditor | Editor) => toggleBlock(editor, 'heading3'),
+  insertParagraph: (editor: CustomEditor | Editor) => toggleBlock(editor, 'paragraph'),
+  insertCodeBlock: (editor: CustomEditor | Editor) => toggleBlock(editor, 'code-block'),
+  isBlockActive
+};
 
 export const toggleLists = {
-  toggleList: (editor: CustomEditor | Editor, format: string) =>
-    toggleBlock(editor, format),
-  isListActive: (editor: CustomEditor | Editor, format: string) =>
-    isBlockActive(editor, format),
-}
+  toggleList: (editor: CustomEditor | Editor, format: string) => toggleBlock(editor, format),
+  isListActive: (editor: CustomEditor | Editor, format: string) => isBlockActive(editor, format)
+};

@@ -1,56 +1,51 @@
-import { cva, type VariantProps } from "class-variance-authority"
-import { FiChevronRight } from "react-icons/fi"
-import { useNavigate } from "react-router-dom"
+import { cva, type VariantProps } from 'class-variance-authority';
+import { FiChevronRight } from 'react-icons/fi';
+import { useNavigate } from 'react-router-dom';
 
 type BreadcrumbItem = {
-  label: string
-  path?: string
-  onClick?: () => void
-}
+  label: string;
+  path?: string;
+  onClick?: () => void;
+};
 
 type BreadcrumbsProps = VariantProps<typeof breadcrumbsVariants> & {
-  items: BreadcrumbItem[]
-  className?: string
-}
+  items: BreadcrumbItem[];
+  className?: string;
+};
 
-const breadcrumbsVariants = cva(
-  "flex items-center gap-2",
-  {
-    variants: {
-      variant: {
-        default: "text-sm",
-        large: "text-base",
-      },
-    },
-    defaultVariants: {
-      variant: "default",
-    },
+const breadcrumbsVariants = cva('flex items-center gap-2', {
+  variants: {
+    variant: {
+      default: 'text-sm',
+      large: 'text-base'
+    }
+  },
+  defaultVariants: {
+    variant: 'default'
   }
-)
+});
 
 export default function Breadcrumbs({ items, variant, className }: BreadcrumbsProps) {
-  const navigate = useNavigate()
+  const navigate = useNavigate();
 
   return (
-    <nav className={`${breadcrumbsVariants({ variant })} ${className ?? ""}`}>
+    <nav className={`${breadcrumbsVariants({ variant })} ${className ?? ''}`}>
       {items.map((item, index) => (
         <div key={index} className="flex items-center gap-2">
-          {index > 0 && (
-            <FiChevronRight className="text-muted-foreground text-xs" />
-          )}
+          {index > 0 && <FiChevronRight className="text-muted-foreground text-xs" />}
           {item.path || item.onClick ? (
             <button
               onClick={() => {
                 if (item.onClick) {
-                  item.onClick()
+                  item.onClick();
                 } else if (item.path) {
-                  navigate(item.path)
+                  navigate(item.path);
                 }
               }}
               className={`${
                 index === items.length - 1
-                  ? "text-foreground font-semibold"
-                  : "text-muted-foreground hover:text-foreground transition-colors"
+                  ? 'text-foreground font-semibold'
+                  : 'text-muted-foreground hover:text-foreground transition-colors'
               }`}
             >
               {item.label}
@@ -59,8 +54,8 @@ export default function Breadcrumbs({ items, variant, className }: BreadcrumbsPr
             <span
               className={`${
                 index === items.length - 1
-                  ? "text-foreground font-semibold"
-                  : "text-muted-foreground"
+                  ? 'text-foreground font-semibold'
+                  : 'text-muted-foreground'
               }`}
             >
               {item.label}
@@ -69,5 +64,5 @@ export default function Breadcrumbs({ items, variant, className }: BreadcrumbsPr
         </div>
       ))}
     </nav>
-  )
+  );
 }

@@ -1,14 +1,14 @@
-import { FiChevronLeft, FiChevronRight } from "react-icons/fi"
+import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 
 type PaginationProps = {
-  currentPage: number
-  totalPages: number
-  totalItems: number
-  itemsPerPage: number
-  onPrevious: () => void
-  onNext: () => void
-  className?: string
-}
+  currentPage: number;
+  totalPages: number;
+  totalItems: number;
+  itemsPerPage: number;
+  onPrevious: () => void;
+  onNext: () => void;
+  className?: string;
+};
 
 export default function Pagination({
   currentPage,
@@ -17,20 +17,14 @@ export default function Pagination({
   itemsPerPage,
   onPrevious,
   onNext,
-  className,
+  className
 }: PaginationProps) {
-  const startItem =
-    totalItems === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1
+  const startItem = totalItems === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1;
 
-  const endItem = Math.min(
-    currentPage * itemsPerPage,
-    totalItems
-  )
+  const endItem = Math.min(currentPage * itemsPerPage, totalItems);
 
   return (
-    <div
-      className={`flex items-center justify-end gap-2 ${className ?? ""}`}
-    >
+    <div className={`flex items-center justify-end gap-2 ${className ?? ''}`}>
       <span className="mr-1 text-xs text-foreground/50">
         {startItem}-{endItem} of {totalItems}
       </span>
@@ -67,5 +61,5 @@ export default function Pagination({
         <FiChevronRight className="text-sm" />
       </button>
     </div>
-  )
+  );
 }

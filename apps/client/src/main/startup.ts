@@ -11,7 +11,7 @@ import { BrowserWindow, ipcMain } from 'electron';
 // - windows 64 bit and x64 for linux support
 
 export class Startup {
-  private mainWindow: BrowserWindow
+  private mainWindow: BrowserWindow;
 
   private installPath: string;
   private runtimePath: string;
@@ -352,7 +352,10 @@ export class Startup {
     backend.kill();
     throw new Error('Backend not responding. Check backend logs.');
   }
-  private runServer(serverPort: number, paths: { gitPath: string; sqlitePath: string }): ChildProcess {
+  private runServer(
+    serverPort: number,
+    paths: { gitPath: string; sqlitePath: string }
+  ): ChildProcess {
     console.log('Is Packaged:', this.isPackaged);
     let backend: ChildProcess;
 
@@ -424,11 +427,17 @@ export class Startup {
         body: JSON.stringify({ name: 'Guest', is_guest: true })
       });
       const newUser = await createRes.json();
-      return { id: newUser.data.id, name: newUser.data.displayName || newUser.data.name || 'Guest' };
+      return {
+        id: newUser.data.id,
+        name: newUser.data.displayName || newUser.data.name || 'Guest'
+      };
     }
 
     if (users.length === 1) {
-      return { id: users[0].id, name: users[0].displayName || users[0].name || users[0].username || 'User' };
+      return {
+        id: users[0].id,
+        name: users[0].displayName || users[0].name || users[0].username || 'User'
+      };
     }
 
     const selectedUserId = await this.promptRenderer<string>(
@@ -443,13 +452,19 @@ export class Startup {
     };
   }
 
-  private async ensureWorkspace(serverPort: number, userId: string): Promise<{ id: string; name: string }> {
-    const reconcileRes = await fetch(`http://127.0.0.1:${serverPort}/api/v1/workspaces/reconcile?user_id=${userId}`);
+  private async ensureWorkspace(
+    serverPort: number,
+    userId: string
+  ): Promise<{ id: string; name: string }> {
+    const reconcileRes = await fetch(
+      `http://127.0.0.1:${serverPort}/api/v1/workspaces/reconcile?user_id=${userId}`
+    );
     const reconcileBody = await reconcileRes.json();
     const workspaces = reconcileBody.data?.workspaces || [];
 
     const validWorkspaces = workspaces.filter(
-      (w: { status: string; id: string | null; name: string }) => (w.status === 'verified' || w.status === 'recreated') && w.id
+      (w: { status: string; id: string | null; name: string }) =>
+        (w.status === 'verified' || w.status === 'recreated') && w.id
     );
     if (validWorkspaces.length === 0) {
       const createRes = await fetch(`http://127.0.0.1:${serverPort}/api/v1/workspaces`, {
@@ -475,9 +490,13 @@ export class Startup {
     const execAsync = promisify(execFile);
     let isGitRepo = false;
     try {
-      const { stdout } = await execAsync(gitPath, ['-C', workspacePath, 'rev-parse', '--show-toplevel'], {
-        timeout: 5000
-      });
+      const { stdout } = await execAsync(
+        gitPath,
+        ['-C', workspacePath, 'rev-parse', '--show-toplevel'],
+        {
+          timeout: 5000
+        }
+      );
       const gitRoot = path.resolve(stdout.trim());
       const expectedPath = path.resolve(workspacePath);
 
@@ -494,9 +513,13 @@ export class Startup {
       console.log(`Initializing git repository in ${workspacePath}...`);
       await execAsync(gitPath, ['init', workspacePath], { timeout: 10000 });
       try {
-        const { stdout } = await execAsync(gitPath, ['-C', workspacePath, 'rev-parse', '--show-toplevel'], {
-          timeout: 5000
-        });
+        const { stdout } = await execAsync(
+          gitPath,
+          ['-C', workspacePath, 'rev-parse', '--show-toplevel'],
+          {
+            timeout: 5000
+          }
+        );
         const gitRoot = path.resolve(stdout.trim());
         const expectedPath = path.resolve(workspacePath);
 
@@ -514,7 +537,11 @@ export class Startup {
   }
 
   // This Helper helps us to communicate with render via IPC
-  private async promptRenderer<TResponse>(channel: string, payload: unknown, responseChannel: string): Promise<TResponse> {
+  private async promptRenderer<TResponse>(
+    channel: string,
+    payload: unknown,
+    responseChannel: string
+  ): Promise<TResponse> {
     if (this.mainWindow.webContents.isLoading()) {
       await new Promise<void>((resolve) => {
         this.mainWindow.webContents.once('did-finish-load', () => resolve());

@@ -1,27 +1,27 @@
-import { useState, useMemo, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
-import { cva, type VariantProps } from "class-variance-authority";
-import { FiPlus, FiTrash2 } from "react-icons/fi";
-import Checkbox from "../ui/Checkbox";
+import { useState, useMemo, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
+import { cva, type VariantProps } from 'class-variance-authority';
+import { FiPlus, FiTrash2 } from 'react-icons/fi';
+import Checkbox from '../ui/Checkbox';
 
-import Card from "../ui/Card";
-import Button from "../ui/Button";
-import Pagination from "../ui/Pagination";
-import Typography from "../ui/Typography";
+import Card from '../ui/Card';
+import Button from '../ui/Button';
+import Pagination from '../ui/Pagination';
+import Typography from '../ui/Typography';
 
-import type { ProjectObject } from "@renaissance/shared";
+import type { ProjectObject } from '@renaissance/shared';
 
-const projectListVariants = cva("flex flex-col", {
+const projectListVariants = cva('flex flex-col', {
   variants: {
     size: {
-      sm: "gap-1",
-      md: "gap-4",
-      lg: "gap-6",
-    },
+      sm: 'gap-1',
+      md: 'gap-4',
+      lg: 'gap-6'
+    }
   },
   defaultVariants: {
-    size: "md",
-  },
+    size: 'md'
+  }
 });
 
 type ProjectListProps = VariantProps<typeof projectListVariants> & {
@@ -38,8 +38,8 @@ export default function ProjectList({
   itemsPerPage = 10,
   className,
   projects = [],
-  searchTerm = "",
-  onBulkDelete,
+  searchTerm = '',
+  onBulkDelete
 }: ProjectListProps) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -53,13 +53,14 @@ export default function ProjectList({
   }, [searchTerm]);
 
   const filteredProjects = useMemo(() => {
-    if (!searchTerm) return projects
-    const lowerSearchTerm = searchTerm.toLowerCase()
-    return projects.filter(project =>
-      project.name.toLowerCase().includes(lowerSearchTerm) ||
-      (project.description && project.description.toLowerCase().includes(lowerSearchTerm))
-    )
-  }, [projects, searchTerm])
+    if (!searchTerm) return projects;
+    const lowerSearchTerm = searchTerm.toLowerCase();
+    return projects.filter(
+      (project) =>
+        project.name.toLowerCase().includes(lowerSearchTerm) ||
+        (project.description && project.description.toLowerCase().includes(lowerSearchTerm))
+    );
+  }, [projects, searchTerm]);
 
   const totalPages = Math.ceil(filteredProjects.length / itemsPerPage);
 
@@ -73,13 +74,11 @@ export default function ProjectList({
   };
 
   const handleNext = () => {
-    setCurrentPage((prev) =>
-      Math.min(prev + 1, totalPages)
-    );
+    setCurrentPage((prev) => Math.min(prev + 1, totalPages));
   };
 
   const handleSelectProject = (projectId: string) => {
-    setSelectedProjects(prev => {
+    setSelectedProjects((prev) => {
       const newSet = new Set(prev);
       if (newSet.has(projectId)) {
         newSet.delete(projectId);
@@ -94,7 +93,7 @@ export default function ProjectList({
     if (selectedProjects.size === currentProjects.length) {
       setSelectedProjects(new Set());
     } else {
-      setSelectedProjects(new Set(currentProjects.map(project => project.id)));
+      setSelectedProjects(new Set(currentProjects.map((project) => project.id)));
     }
   };
 
@@ -104,15 +103,10 @@ export default function ProjectList({
     onBulkDelete(Array.from(selectedProjects));
   };
 
-  const cardGap =
-    size === "sm"
-      ? "gap-2"
-      : size === "lg"
-        ? "gap-8"
-        : "gap-6";
+  const cardGap = size === 'sm' ? 'gap-2' : size === 'lg' ? 'gap-8' : 'gap-6';
 
   return (
-    <div className={`${projectListVariants({ size })} ${className ?? ""}`}>
+    <div className={`${projectListVariants({ size })} ${className ?? ''}`}>
       <div className="mb-2 flex items-center justify-between">
         <Pagination
           currentPage={currentPage}
@@ -125,37 +119,22 @@ export default function ProjectList({
 
         <div className="flex gap-2">
           {onBulkDelete && selectedProjects.size > 0 && (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleBulkDelete}
-            >
+            <Button variant="secondary" size="sm" onClick={handleBulkDelete}>
               <FiTrash2 />
               Delete projects
             </Button>
           )}
 
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => navigate("/new-project")}
-          >
+          <Button variant="primary" size="sm" onClick={() => navigate('/new-project')}>
             Create
             <FiPlus />
           </Button>
 
-          {location.pathname !== "/my-projects" &&
-            location.pathname !== "/projects" && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  navigate("/my-projects")
-                }
-              >
-                See All
-              </Button>
-            )}
+          {location.pathname !== '/my-projects' && location.pathname !== '/projects' && (
+            <Button variant="secondary" size="sm" onClick={() => navigate('/my-projects')}>
+              See All
+            </Button>
+          )}
         </div>
       </div>
 
@@ -175,7 +154,7 @@ export default function ProjectList({
         {filteredProjects.length === 0 ? (
           <div className="flex items-center justify-center py-8">
             <Typography variant="muted" className="text-muted-foreground text-sm">
-              {searchTerm ? "No projects match your search." : "No Project Yet! Damn - create one!"}
+              {searchTerm ? 'No projects match your search.' : 'No Project Yet! Damn - create one!'}
             </Typography>
           </div>
         ) : (
@@ -191,17 +170,16 @@ export default function ProjectList({
                 <Card
                   size={size}
                   title={project.name}
-                  subtitle={
-                    project.description ||
-                    "No description"
-                  }
-                  lastUpdatedBy={
-                    project.owner.displayName
-                  }
+                  subtitle={project.description || 'No description'}
+                  lastUpdatedBy={project.owner.displayName}
                   lastUpdatedAt={project.updatedAt.toLocaleDateString()}
                   button={
                     <div className="flex gap-2">
-                      <Button variant="primary" size="sm" onClick={() => navigate(`/project/${project.id}`)}>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => navigate(`/project/${project.id}`)}
+                      >
                         Open
                       </Button>
                     </div>

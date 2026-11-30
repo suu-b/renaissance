@@ -1,36 +1,36 @@
-import React from "react"
-import Image from "../ui/Image"
-import pfp from "../../assets/pfp.jpeg"
+import React from 'react';
+import Image from '../ui/Image';
+import pfp from '../../assets/pfp.jpeg';
 
 type Contributor = {
-  id: number | string
-  name: string
-  avatar?: string
-}
+  id: number | string;
+  name: string;
+  avatar?: string;
+};
 
 type ContributionsProps = {
-  contributors?: Contributor[]
-  className?: string
-  maxVisible?: number
-}
+  contributors?: Contributor[];
+  className?: string;
+  maxVisible?: number;
+};
 
 const DEFAULT_MOCK_CONTRIBUTORS: Contributor[] = Array.from({ length: 10 }, (_, i) => ({
   id: i + 1,
   name: `Contributor ${i + 1}`,
-  avatar: pfp,
-}))
+  avatar: pfp
+}));
 
 export default function Contributions({
   contributors,
   className,
-  maxVisible = 7,
+  maxVisible = 7
 }: ContributionsProps): React.JSX.Element {
-  const list = contributors && contributors.length > 0 ? contributors : DEFAULT_MOCK_CONTRIBUTORS
-  const visibleContributors = list.slice(0, maxVisible)
-  const extraCount = list.length > maxVisible ? list.length - maxVisible : 0
+  const list = contributors && contributors.length > 0 ? contributors : DEFAULT_MOCK_CONTRIBUTORS;
+  const visibleContributors = list.slice(0, maxVisible);
+  const extraCount = list.length > maxVisible ? list.length - maxVisible : 0;
 
   return (
-    <div className={`flex items-center -space-x-2 py-1 px-1 ${className ?? ""}`}>
+    <div className={`flex items-center -space-x-2 py-1 px-1 ${className ?? ''}`}>
       {visibleContributors.map((contributor) => (
         <div
           key={contributor.id}
@@ -56,5 +56,5 @@ export default function Contributions({
         </div>
       )}
     </div>
-  )
+  );
 }

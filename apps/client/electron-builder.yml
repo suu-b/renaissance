@@ -13,10 +13,10 @@ files:
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
 asarUnpack:
   - resources/**
-  - "resources/server-bin/**/*.node"
+  - 'resources/server-bin/**/*.node'
 extraResources:
-  - from: "../server/bundle"
-    to: "server-bin"
+  - from: '../server/bundle'
+    to: 'server-bin'
 win:
   executableName: Renaissance
 nsis:

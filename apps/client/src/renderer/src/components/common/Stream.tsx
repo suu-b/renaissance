@@ -1,23 +1,23 @@
-import React from 'react'
-import Typography from '../ui/Typography'
-import { FiGitCommit } from 'react-icons/fi'
-import { useNavigate } from 'react-router-dom'
-import type { GitCommit } from '@renaissance/shared'
+import React from 'react';
+import Typography from '../ui/Typography';
+import { FiGitCommit } from 'react-icons/fi';
+import { useNavigate } from 'react-router-dom';
+import type { GitCommit } from '@renaissance/shared';
 
 type Contribution = {
-  id: number
-  name: string
-  message: string
-  time?: string
-  avatar?: string
-}
+  id: number;
+  name: string;
+  message: string;
+  time?: string;
+  avatar?: string;
+};
 
 type StreamProps = {
-  contributions?: Contribution[]
-  history?: GitCommit[]
-  projectId?: string
-  className?: string
-}
+  contributions?: Contribution[];
+  history?: GitCommit[];
+  projectId?: string;
+  className?: string;
+};
 
 export default function Stream({
   contributions,
@@ -25,13 +25,13 @@ export default function Stream({
   projectId,
   className
 }: StreamProps): React.JSX.Element {
-  const navigate = useNavigate()
+  const navigate = useNavigate();
 
   const handleCommitClick = (hash: string) => {
-    if (!projectId) return
+    if (!projectId) return;
 
-    navigate(`/project/${projectId}/diff/${hash}`)
-  }
+    navigate(`/project/${projectId}/diff/${hash}`);
+  };
 
   return (
     <div className={`border border-foreground/20 rounded-lg p-4 ${className ?? ''}`}>
@@ -88,5 +88,5 @@ export default function Stream({
         )}
       </div>
     </div>
-  )
+  );
 }

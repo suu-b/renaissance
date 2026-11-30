@@ -1,22 +1,22 @@
-import React from "react"
-import Typography from "./Typography"
-import Button from "./Button"
-import SlateRenderer from "./SlateRenderer"
-import { FiArrowLeft, FiArrowRight, FiEdit } from "react-icons/fi"
+import React from 'react';
+import Typography from './Typography';
+import Button from './Button';
+import SlateRenderer from './SlateRenderer';
+import { FiArrowLeft, FiArrowRight, FiEdit } from 'react-icons/fi';
 
 type EditorNode = {
-  type: string
-  children: Array<{ text: string }>
-}
+  type: string;
+  children: Array<{ text: string }>;
+};
 
 type ChapterReaderProps = {
-  title: string
-  content: EditorNode[]
-  onPrevious?: () => void
-  onNext?: () => void
-  onEdit?: () => void
-  className?: string
-}
+  title: string;
+  content: EditorNode[];
+  onPrevious?: () => void;
+  onNext?: () => void;
+  onEdit?: () => void;
+  className?: string;
+};
 
 export default function ChapterReader({
   title,
@@ -24,10 +24,10 @@ export default function ChapterReader({
   onPrevious,
   onNext,
   onEdit,
-  className,
+  className
 }: ChapterReaderProps): React.JSX.Element {
   return (
-    <div className={`max-w-3xl mx-auto ${className ?? ""}`}>
+    <div className={`max-w-3xl mx-auto ${className ?? ''}`}>
       {/* Chapter Header */}
       <div className="mb-8">
         <Typography variant="h1" className="mb-4">
@@ -97,5 +97,5 @@ export default function ChapterReader({
         </Button>
       </div>
     </div>
-  )
+  );
 }

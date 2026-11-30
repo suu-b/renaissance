@@ -1,96 +1,89 @@
-import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
-import Page from '@renderer/components/layout/Page'
-import BackLink from '@renderer/components/ui/BackLink'
-import Typography from '@renderer/components/ui/Typography'
-import { useProject } from '@renderer/context/ProjectContext'
-import { config } from '@renderer/config'
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import Page from '@renderer/components/layout/Page';
+import BackLink from '@renderer/components/ui/BackLink';
+import Typography from '@renderer/components/ui/Typography';
+import { useProject } from '@renderer/context/ProjectContext';
+import { chaptersClient } from '@renderer/api';
 
 type CommitDiffData = {
-  diff: string
-  hash: string
-  filePath: string
-}
+  diff: string;
+  hash: string;
+  filePath: string;
+};
 
 export default function CommitDiff() {
   const { projectId, hash } = useParams<{
-    projectId: string
-    hash: string
-  }>()
+    projectId: string;
+    hash: string;
+  }>();
 
-  const { project } = useProject()
+  const { project } = useProject();
 
-  const [diffData, setDiffData] = useState<CommitDiffData | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [diffData, setDiffData] = useState<CommitDiffData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchDiff = async () => {
-      if (!projectId || !hash || !config.serverUrl) {
-        setError('Missing required parameters or server configuration')
-        setLoading(false)
-        return
+      if (!projectId || !hash) {
+        setError('Missing required parameters');
+        setLoading(false);
+        return;
       }
 
-      setLoading(true)
-      setError(null)
+      setLoading(true);
+      setError(null);
 
       try {
-        const filePath = `${projectId}.json`
-        const response = await fetch(`${config.serverUrl}/api/v1/user/data/project/diff`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            project: projectId,
-            filePath,
-            hash
-          })
-        })
+        const result = await chaptersClient.getDiff(projectId, hash);
 
-        if (!response.ok) {
-          throw new Error(`Failed to fetch diff: ${response.status}`)
+        if (!result || !result.diff) {
+          throw new Error('No diff data received');
         }
 
-        const result = await response.json()
-        const data = result.data || result
-
-        if (!data) {
-          throw new Error('No diff data received')
-        }
-
-        setDiffData(data)
+        setDiffData({
+          diff: result.diff,
+          hash,
+          filePath: `${projectId}.json`
+        });
       } catch (error) {
-        console.error('Failed to fetch commit diff:', error)
-        setError(error instanceof Error ? error.message : 'Failed to load commit diff')
+        console.error('Failed to fetch commit diff:', error);
+        setError(error instanceof Error ? error.message : 'Failed to load commit diff');
       } finally {
-        setLoading(false)
+        setLoading(false);
       }
-    }
+    };
 
-    fetchDiff()
-  }, [projectId, hash])
+    fetchDiff();
+  }, [projectId, hash]);
 
   const parseDiff = (diff: string) => {
-    const lines = diff.split('\n')
+    const lines = diff.split('\n');
     const parsedLines = lines.map((line, index) => {
-      const trimmedLine = line.trim()
-      if (trimmedLine.startsWith('commit ') || trimmedLine.startsWith('Author:') || trimmedLine.startsWith('Date:') || trimmedLine.startsWith('+++') || trimmedLine.startsWith('---') || trimmedLine.startsWith('@@')) {
-        return { type: 'header', content: line, key: index }
+      const trimmedLine = line.trim();
+      if (
+        trimmedLine.startsWith('commit ') ||
+        trimmedLine.startsWith('Author:') ||
+        trimmedLine.startsWith('Date:') ||
+        trimmedLine.startsWith('+++') ||
+        trimmedLine.startsWith('---') ||
+        trimmedLine.startsWith('@@')
+      ) {
+        return { type: 'header', content: line, key: index };
       } else if (trimmedLine.startsWith('+') && !trimmedLine.startsWith('+++')) {
-        return { type: 'addition', content: line, key: index }
+        return { type: 'addition', content: line, key: index };
       } else if (trimmedLine.startsWith('-') && !trimmedLine.startsWith('---')) {
-        return { type: 'deletion', content: line, key: index }
+        return { type: 'deletion', content: line, key: index };
       } else {
-        return { type: 'context', content: line, key: index }
+        return { type: 'context', content: line, key: index };
       }
-    })
-    return parsedLines
-  }
+    });
+    return parsedLines;
+  };
 
   return (
-    <Page alignment="default" className="mx-auto max-w-4xl">
+    <Page variant="default" className="mx-auto max-w-4xl">
       <div className="mb-6">
         <BackLink fallbackPath={`/project/${projectId}}`} />
       </div>
@@ -105,9 +98,7 @@ export default function CommitDiff() {
       </div>
 
       {loading && (
-        <div className="py-10 text-center text-muted-foreground">
-          Loading milestone diff...
-        </div>
+        <div className="py-10 text-center text-muted-foreground">Loading milestone diff...</div>
       )}
 
       {error && (
@@ -133,10 +124,10 @@ export default function CommitDiff() {
                       line.type === 'addition'
                         ? 'bg-green-50 text-green-700'
                         : line.type === 'deletion'
-                        ? 'bg-red-50 text-red-700'
-                        : line.type === 'header'
-                        ? 'bg-blue-50 text-blue-700 font-semibold'
-                        : 'text-foreground/80'
+                          ? 'bg-red-50 text-red-700'
+                          : line.type === 'header'
+                            ? 'bg-blue-50 text-blue-700 font-semibold'
+                            : 'text-foreground/80'
                     }`}
                   >
                     {line.content || '\u00A0'}
@@ -148,5 +139,5 @@ export default function CommitDiff() {
         </div>
       )}
     </Page>
-  )
+  );
 }

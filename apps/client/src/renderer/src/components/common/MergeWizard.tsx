@@ -1,20 +1,20 @@
-import { useState } from 'react'
-import Modal from '../ui/Modal'
-import Button from '../ui/Button'
-import Typography from '../ui/Typography'
-import Input from '../ui/Input'
-import { FiGitBranch, FiArrowRight, FiCheckCircle, FiLoader, FiXCircle } from 'react-icons/fi'
-import { config } from '../../config'
+import { useState } from 'react';
+import Modal from '../ui/Modal';
+import Button from '../ui/Button';
+import Typography from '../ui/Typography';
+import Input from '../ui/Input';
+import { FiGitBranch, FiArrowRight, FiCheckCircle, FiLoader, FiXCircle } from 'react-icons/fi';
+import { branchesClient } from '../../api';
 
 type MergeWizardProps = {
-  isOpen: boolean
-  projectId?: string
-  branchName: string
-  currentBranchId?: string
-  mainBranchId?: string
-  mainBranchName?: string
-  onClose: () => void
-}
+  isOpen: boolean;
+  projectId?: string;
+  branchName: string;
+  currentBranchId?: string;
+  mainBranchId?: string;
+  mainBranchName?: string;
+  onClose: () => void;
+};
 
 export default function MergeWizard({
   isOpen,
@@ -25,120 +25,98 @@ export default function MergeWizard({
   mainBranchName,
   onClose
 }: MergeWizardProps) {
-  const [currentStep, setCurrentStep] = useState(1)
-  const [selectedChapter, setSelectedChapter] = useState<string | null>(null)
+  const [currentStep, setCurrentStep] = useState(1);
+  const [selectedChapter, setSelectedChapter] = useState<string | null>(null);
   const [changedFiles, setChangedFiles] = useState<
     Array<{ filePath: string; chapterId: string; chapterName: string }>
-  >([])
+  >([]);
   const [fileDiffs, setFileDiffs] = useState<
     Array<{ filePath: string; chapterId: string; chapterName: string; diff: string }>
-  >([])
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [mergeError, setMergeError] = useState<string | null>(null)
-  const [mergeMessage, setMergeMessage] = useState('')
+  >([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [mergeError, setMergeError] = useState<string | null>(null);
+  const [mergeMessage, setMergeMessage] = useState('');
 
   const fetchChangedFiles = async () => {
-    if (!projectId || !currentBranchId || !mainBranchId || !config.serverUrl) return
+    if (!projectId || !branchName || !mainBranchName) return;
 
-    setLoading(true)
-    setError(null)
+    setLoading(true);
+    setError(null);
 
     try {
-      const response = await fetch(`${config.serverUrl}/api/v1/user/data/project/branches/diff`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          projectId,
-          sourceBranch: currentBranchId,
-          targetBranch: mainBranchId
-        })
-      })
+      const result = await branchesClient.diff({
+        projectId,
+        base: mainBranchName,
+        target: branchName
+      });
 
-      const result = await response.json()
+      const files = (result.changedFiles || []).map((filePath: any) =>
+        typeof filePath === 'string'
+          ? { filePath, chapterId: filePath.replace('.json', ''), chapterName: filePath }
+          : filePath
+      );
+      const diffs = result.diffs || [];
 
-      if (!response.ok) {
-        throw new Error(result.error?.message || result.error || 'Failed to fetch changed files')
-      }
+      setChangedFiles(files);
+      setFileDiffs(diffs);
 
-      const files = result.data.changedFiles || []
-      const diffs = result.data.diffs || []
-
-      setChangedFiles(files)
-      setFileDiffs(diffs)
-
-      return files.length > 0
+      return files.length > 0;
     } catch (err) {
-      console.error('Failed to fetch changed files:', err)
-      setError(err instanceof Error ? err.message : 'Failed to fetch changed files')
-      return false
+      console.error('Failed to fetch changed files:', err);
+      setError(err instanceof Error ? err.message : 'Failed to fetch changed files');
+      return false;
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const handleConfirmMerge = async () => {
-    const hasChanges = await fetchChangedFiles()
+    const hasChanges = await fetchChangedFiles();
 
     if (hasChanges) {
-      setCurrentStep(2)
+      setCurrentStep(2);
     } else {
       // No changes to merge
-      setCurrentStep(6)
+      setCurrentStep(6);
     }
-  }
+  };
 
   const handleStartMerge = async () => {
-    if (!projectId || !mainBranchId || !currentBranchId || !config.serverUrl) return
+    if (!projectId || !branchName || !mainBranchName) return;
 
-    setCurrentStep(3)
-    setMergeError(null)
+    setCurrentStep(3);
+    setMergeError(null);
 
     try {
-      const response = await fetch(`${config.serverUrl}/api/v1/user/data/project/branches/merge`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          projectId,
-          mainBranchId,
-          mergeBranchId: currentBranchId,
-          mainBranchName,
-          mergeBranchName: branchName,
-          message: mergeMessage || undefined
-        })
-      })
-
-      const result = await response.json()
-
-      if (!response.ok) {
-        throw new Error(result.error?.message || result.error || 'Failed to merge branch')
-      }
+      await branchesClient.merge({
+        projectId,
+        source: branchName,
+        target: mainBranchName,
+        message: mergeMessage || undefined
+      });
 
       // Success - move to success step
-      setCurrentStep(4)
+      setCurrentStep(4);
     } catch (err) {
-      console.error('Failed to merge branch:', err)
-      setMergeError(err instanceof Error ? err.message : 'Failed to merge branch')
+      console.error('Failed to merge branch:', err);
+      setMergeError(err instanceof Error ? err.message : 'Failed to merge branch');
 
       // Move to error step
-      setCurrentStep(5)
+      setCurrentStep(5);
     }
-  }
+  };
 
   const handleClose = () => {
-    setCurrentStep(1)
-    setSelectedChapter(null)
-    setChangedFiles([])
-    setFileDiffs([])
-    setError(null)
-    setMergeError(null)
-    setMergeMessage('')
-    onClose()
-  }
+    setCurrentStep(1);
+    setSelectedChapter(null);
+    setChangedFiles([]);
+    setFileDiffs([]);
+    setError(null);
+    setMergeError(null);
+    setMergeMessage('');
+    onClose();
+  };
 
   const renderStep1 = () => (
     <div className="flex flex-col items-center py-8">
@@ -176,7 +154,7 @@ export default function MergeWizard({
         branch.
       </Typography>
     </div>
-  )
+  );
 
   const renderStep2 = () => (
     <div className="py-4">
@@ -264,15 +242,15 @@ export default function MergeWizard({
                   <div className="border-t border-foreground/20 bg-foreground/[0.02]">
                     <div className="p-4">
                       {(() => {
-                        const diff = fileDiffs.find((d) => d.chapterId === file.chapterId)?.diff
+                        const diff = fileDiffs.find((d) => d.chapterId === file.chapterId)?.diff;
 
                         if (!diff) {
                           return (
                             <div className="text-sm text-muted-foreground">No diff available</div>
-                          )
+                          );
                         }
 
-                        const lines = diff.split('\n')
+                        const lines = diff.split('\n');
 
                         return (
                           <div className="font-mono text-sm bg-background/50 p-3 rounded border border-foreground/10 overflow-x-auto">
@@ -282,7 +260,7 @@ export default function MergeWizard({
                                   <div key={index} className="text-blue-600 font-semibold py-0.5">
                                     {line}
                                   </div>
-                                )
+                                );
                               }
 
                               if (line.startsWith('index ')) {
@@ -290,7 +268,7 @@ export default function MergeWizard({
                                   <div key={index} className="text-gray-500 py-0.5">
                                     {line}
                                   </div>
-                                )
+                                );
                               }
 
                               if (line.startsWith('---') || line.startsWith('+++')) {
@@ -298,7 +276,7 @@ export default function MergeWizard({
                                   <div key={index} className="text-gray-600 py-0.5">
                                     {line}
                                   </div>
-                                )
+                                );
                               }
 
                               if (line.startsWith('@@')) {
@@ -306,7 +284,7 @@ export default function MergeWizard({
                                   <div key={index} className="text-purple-600 font-semibold py-0.5">
                                     {line}
                                   </div>
-                                )
+                                );
                               }
 
                               if (line.startsWith('+')) {
@@ -317,7 +295,7 @@ export default function MergeWizard({
                                   >
                                     {line}
                                   </div>
-                                )
+                                );
                               }
 
                               if (line.startsWith('-')) {
@@ -325,17 +303,17 @@ export default function MergeWizard({
                                   <div key={index} className="text-red-600 bg-red-50 py-0.5 px-1">
                                     {line}
                                   </div>
-                                )
+                                );
                               }
 
                               return (
                                 <div key={index} className="py-0.5">
                                   {line}
                                 </div>
-                              )
+                              );
                             })}
                           </div>
-                        )
+                        );
                       })()}
                     </div>
                   </div>
@@ -354,7 +332,7 @@ export default function MergeWizard({
         </>
       )}
     </div>
-  )
+  );
 
   const renderStep3 = () => (
     <div className="flex flex-col items-center py-8">
@@ -373,7 +351,7 @@ export default function MergeWizard({
         />
       </div>
     </div>
-  )
+  );
 
   const renderStep4 = () => (
     <div className="flex flex-col items-center py-8">
@@ -394,7 +372,7 @@ export default function MergeWizard({
         {changedFiles.length} files were updated in the process.
       </Typography>
     </div>
-  )
+  );
 
   const renderStep5 = () => (
     <div className="flex flex-col items-center py-8">
@@ -423,7 +401,7 @@ export default function MergeWizard({
         Please try again or contact support if the issue persists.
       </Typography>
     </div>
-  )
+  );
 
   const renderStep6 = () => (
     <div className="flex flex-col items-center py-8">
@@ -444,75 +422,75 @@ export default function MergeWizard({
         The branches are already up to date with respect to the changes introduced by {branchName}.
       </Typography>
     </div>
-  )
+  );
 
   const getModalTitle = () => {
     switch (currentStep) {
       case 1:
-        return 'Merge Branch'
+        return 'Merge Branch';
       case 2:
-        return 'Review Changes'
+        return 'Review Changes';
       case 3:
-        return 'Merging...'
+        return 'Merging...';
       case 4:
-        return 'Success'
+        return 'Success';
       case 5:
-        return 'Merge Failed'
+        return 'Merge Failed';
       case 6:
-        return 'No Changes'
+        return 'No Changes';
       default:
-        return 'Merge Branch'
+        return 'Merge Branch';
     }
-  }
+  };
 
   const getOnConfirm = () => {
     switch (currentStep) {
       case 1:
-        return handleConfirmMerge
+        return handleConfirmMerge;
       case 2:
-        return handleStartMerge
+        return handleStartMerge;
       case 3:
-        return () => {}
+        return () => {};
       case 4:
-        return handleClose
+        return handleClose;
       case 5:
-        return handleClose
+        return handleClose;
       case 6:
-        return handleClose
+        return handleClose;
       default:
-        return () => {}
+        return () => {};
     }
-  }
+  };
 
   const getOnCancel = () => {
     switch (currentStep) {
       case 3:
-        return () => {}
+        return () => {};
       default:
-        return handleClose
+        return handleClose;
     }
-  }
+  };
 
   const getShowButtons = () => {
-    return currentStep !== 3
-  }
+    return currentStep !== 3;
+  };
 
   const getConfirmButtonText = () => {
     switch (currentStep) {
       case 1:
-        return 'Review Changes'
+        return 'Review Changes';
       case 2:
-        return 'Continue'
+        return 'Continue';
       case 4:
-        return 'Close'
+        return 'Close';
       case 5:
-        return 'Close'
+        return 'Close';
       case 6:
-        return 'Close'
+        return 'Close';
       default:
-        return 'Confirm'
+        return 'Confirm';
     }
-  }
+  };
 
   return (
     <Modal
@@ -542,5 +520,5 @@ export default function MergeWizard({
         </div>
       )}
     </Modal>
-  )
+  );
 }

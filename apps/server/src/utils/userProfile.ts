@@ -38,9 +38,7 @@ export function getUserProfile(profilePath?: string): UserObject {
 
   const result = UserSchema.safeParse(parsed);
   if (!result.success) {
-    throw new Error(
-      `User profile validation failed: ${result.error.message}`
-    );
+    throw new Error(`User profile validation failed: ${result.error.message}`);
   }
 
   return result.data;

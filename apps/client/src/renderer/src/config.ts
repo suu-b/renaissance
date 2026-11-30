@@ -1,26 +1,19 @@
-const rawRenaissanceURL = import.meta.env.VITE_GET_RENAISSANCE_URL || 'http://localhost:3000'
-
-if (!import.meta.env.VITE_GET_RENAISSANCE_URL) {
-  console.warn("Required environment variable VITE_GET_RENAISSANCE_URL is not set")
-}
-
-const getRenaissanceURL = rawRenaissanceURL.replace(/\/+$/, '')
-
-let serverUrl: string | null = null
+const getRenaissanceBaseURL = 'http://get-renaissance.netlify.app';
+let serverUrl: string | null = null;
 
 async function initializeServerUrl() {
-  const port: number | null = await window.api.getServerPort()
-  serverUrl = port ? `http://127.0.0.1:${port}` : null
+  const port: number | null = await window.api.getServerPort();
+  serverUrl = port ? `http://127.0.0.1:${port}` : null;
 }
 
 // Initialize the server URL
-initializeServerUrl()
-
+initializeServerUrl();
 export const config = {
-  getRenaissanceURL,
-  getRenaissanceJoinURL: `${getRenaissanceURL}/join`,
-  getRenaissanceFeedbackURL: `${getRenaissanceURL}/feedback`,
+  GET_RENAISSANCE_URL: getRenaissanceBaseURL,
+  GET_RENAISSANCE_JOIN_URL: `${getRenaissanceBaseURL}/join`,
+  GET_RENAISSANCE_FEEDBACK_URL: `${getRenaissanceBaseURL}/feedback`,
   get serverUrl() {
-    return serverUrl
+    return serverUrl;
   },
+  ENABLE_NAVIGATION: false
 };

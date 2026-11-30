@@ -1,17 +1,13 @@
-import Typography from "../ui/Typography"
-import TextEditor from "../ui/TextEditor"
+import Typography from '../ui/Typography';
+import TextEditor from '../ui/TextEditor';
 
 type ChapterWriteViewProps = {
-  title: string
-  initialValue: Array<{ type: string; children: Array<{ text: string }> }>
-  onChange: (value: string) => void
-}
+  title: string;
+  initialValue: Array<{ type: string; children: Array<{ text: string }> }>;
+  onChange: (value: string) => void;
+};
 
-export default function ChapterWriteView({
-  title,
-  initialValue,
-  onChange,
-}: ChapterWriteViewProps) {
+export default function ChapterWriteView({ title, initialValue, onChange }: ChapterWriteViewProps) {
   return (
     <div className="max-w-3xl mx-auto">
       <div className="mb-8">
@@ -22,13 +18,9 @@ export default function ChapterWriteView({
 
       <div className="leading-relaxed text-lg">
         <div className="min-h-[500px]">
-          <TextEditor
-            initialValue={initialValue}
-            onChange={onChange}
-            className="h-full"
-          />
+          <TextEditor initialValue={initialValue} onChange={onChange} className="h-full" />
         </div>
       </div>
     </div>
-  )
+  );
 }

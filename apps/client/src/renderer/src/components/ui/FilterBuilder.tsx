@@ -1,87 +1,88 @@
-import { useState } from "react"
-import { cva, type VariantProps } from "class-variance-authority"
-import { FiPlus, FiTrash2, FiChevronDown, FiChevronRight } from "react-icons/fi"
-import Button from "./Button"
-import Select from "./Select"
-import Input from "./Input"
+import { useState } from 'react';
+import { cva, type VariantProps } from 'class-variance-authority';
+import { FiPlus, FiTrash2, FiChevronDown, FiChevronRight } from 'react-icons/fi';
+import Button from './Button';
+import Select from './Select';
+import Input from './Input';
 
-export type FilterOperator = "AND" | "OR"
-export type ComparisonOperator = "=" | "!=" | ">" | "<" | ">=" | "<=" | "contains" | "starts with" | "ends with" | "in" | "not in"
+export type FilterOperator = 'AND' | 'OR';
+export type ComparisonOperator =
+  '=' | '!=' | '>' | '<' | '>=' | '<=' | 'contains' | 'starts with' | 'ends with' | 'in' | 'not in';
 
 export type SchemaField = {
-  name: string
-  label: string
-  type: "text" | "number" | "date" | "boolean" | "select"
-  options?: { value: string; label: string }[]
-}
+  name: string;
+  label: string;
+  type: 'text' | 'number' | 'date' | 'boolean' | 'select';
+  options?: { value: string; label: string }[];
+};
 
 export type FilterCondition = {
-  id: string
-  field: string
-  operator: ComparisonOperator
-  value: string
-}
+  id: string;
+  field: string;
+  operator: ComparisonOperator;
+  value: string;
+};
 
 export type FilterGroup = {
-  id: string
-  operator: FilterOperator
-  conditions: (FilterCondition | FilterGroup)[]
-}
+  id: string;
+  operator: FilterOperator;
+  conditions: (FilterCondition | FilterGroup)[];
+};
 
-const filterBuilderVariants = cva("border border-border rounded-lg bg-background", {
+const filterBuilderVariants = cva('border border-border rounded-lg bg-background', {
   variants: {
     size: {
-      sm: "p-3 text-sm",
-      md: "p-4 text-base",
-      lg: "p-5 text-lg",
-    },
+      sm: 'p-3 text-sm',
+      md: 'p-4 text-base',
+      lg: 'p-5 text-lg'
+    }
   },
   defaultVariants: {
-    size: "md",
-  },
-})
+    size: 'md'
+  }
+});
 
 type FilterBuilderProps = VariantProps<typeof filterBuilderVariants> & {
-  schema: SchemaField[]
-  onChange?: (filter: FilterGroup) => void
-  initialFilter?: FilterGroup
-  className?: string
-}
+  schema: SchemaField[];
+  onChange?: (filter: FilterGroup) => void;
+  initialFilter?: FilterGroup;
+  className?: string;
+};
 
 const comparisonOperators: ComparisonOperator[] = [
-  "=",
-  "!=",
-  ">",
-  "<",
-  ">=",
-  "<=",
-  "contains",
-  "starts with",
-  "ends with",
-  "in",
-  "not in",
-]
+  '=',
+  '!=',
+  '>',
+  '<',
+  '>=',
+  '<=',
+  'contains',
+  'starts with',
+  'ends with',
+  'in',
+  'not in'
+];
 
 export default function FilterBuilder({
   schema,
   onChange,
   initialFilter,
   size,
-  className,
+  className
 }: FilterBuilderProps) {
   const [filter, setFilter] = useState<FilterGroup>(
     initialFilter || {
       id: generateId(),
-      operator: "AND",
-      conditions: [],
+      operator: 'AND',
+      conditions: []
     }
-  )
-  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set())
+  );
+  const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
 
   const updateFilter = (newFilter: FilterGroup) => {
-    setFilter(newFilter)
-    onChange?.(newFilter)
-  }
+    setFilter(newFilter);
+    onChange?.(newFilter);
+  };
 
   const addCondition = (groupId: string) => {
     const addToGroup = (group: FilterGroup): FilterGroup => {
@@ -92,64 +93,58 @@ export default function FilterBuilder({
             ...group.conditions,
             {
               id: generateId(),
-              field: schema[0]?.name || "",
-              operator: "=",
-              value: "",
-            },
-          ],
-        }
+              field: schema[0]?.name || '',
+              operator: '=',
+              value: ''
+            }
+          ]
+        };
       }
       return {
         ...group,
-        conditions: group.conditions.map((c) =>
-          isFilterGroup(c) ? addToGroup(c) : c
-        ),
-      }
-    }
-    updateFilter(addToGroup(filter))
-  }
+        conditions: group.conditions.map((c) => (isFilterGroup(c) ? addToGroup(c) : c))
+      };
+    };
+    updateFilter(addToGroup(filter));
+  };
 
   const addGroup = (parentId: string) => {
     const addToParent = (group: FilterGroup): FilterGroup => {
       if (group.id === parentId) {
         const newGroup: FilterGroup = {
           id: generateId(),
-          operator: "AND",
-          conditions: [],
-        }
-        setExpandedGroups((prev) => new Set([...prev, newGroup.id]))
+          operator: 'AND',
+          conditions: []
+        };
+        setExpandedGroups((prev) => new Set([...prev, newGroup.id]));
         return {
           ...group,
-          conditions: [...group.conditions, newGroup],
-        }
+          conditions: [...group.conditions, newGroup]
+        };
       }
       return {
         ...group,
-        conditions: group.conditions.map((c) =>
-          isFilterGroup(c) ? addToParent(c) : c
-        ),
-      }
-    }
-    updateFilter(addToParent(filter))
-  }
+        conditions: group.conditions.map((c) => (isFilterGroup(c) ? addToParent(c) : c))
+      };
+    };
+    updateFilter(addToParent(filter));
+  };
 
   const removeCondition = (groupId: string, conditionId: string) => {
     const removeFromGroup = (group: FilterGroup): FilterGroup => {
       if (group.id === groupId) {
         return {
           ...group,
-          conditions: group.conditions.filter((c) => c.id !== conditionId),
-        }
+          conditions: group.conditions.filter((c) => c.id !== conditionId)
+        };
       }
       return {
         ...group,
-        conditions: group.conditions.map((c) =>
-          isFilterGroup(c) ? removeFromGroup(c) : c
-        ),
-      }
-    }
-    updateFilter(removeFromGroup(filter))
-  }
+        conditions: group.conditions.map((c) => (isFilterGroup(c) ? removeFromGroup(c) : c))
+      };
+    };
+    updateFilter(removeFromGroup(filter));
+  };
 
   const updateCondition = (
     groupId: string,
@@ -162,55 +157,51 @@ export default function FilterBuilder({
           ...group,
           conditions: group.conditions.map((c) => {
             if (c.id === conditionId && !isFilterGroup(c)) {
-              return { ...c, ...updates } as FilterCondition
+              return { ...c, ...updates } as FilterCondition;
             }
-            return c
-          }),
-        }
+            return c;
+          })
+        };
       }
       return {
         ...group,
-        conditions: group.conditions.map((c) =>
-          isFilterGroup(c) ? updateInGroup(c) : c
-        ),
-      }
-    }
-    updateFilter(updateInGroup(filter))
-  }
+        conditions: group.conditions.map((c) => (isFilterGroup(c) ? updateInGroup(c) : c))
+      };
+    };
+    updateFilter(updateInGroup(filter));
+  };
 
   const toggleGroupOperator = (groupId: string) => {
     const toggleInGroup = (group: FilterGroup): FilterGroup => {
       if (group.id === groupId) {
         return {
           ...group,
-          operator: group.operator === "AND" ? "OR" : "AND",
-        }
+          operator: group.operator === 'AND' ? 'OR' : 'AND'
+        };
       }
       return {
         ...group,
-        conditions: group.conditions.map((c) =>
-          isFilterGroup(c) ? toggleInGroup(c) : c
-        ),
-      }
-    }
-    updateFilter(toggleInGroup(filter))
-  }
+        conditions: group.conditions.map((c) => (isFilterGroup(c) ? toggleInGroup(c) : c))
+      };
+    };
+    updateFilter(toggleInGroup(filter));
+  };
 
   const toggleGroupExpansion = (groupId: string) => {
     setExpandedGroups((prev) => {
-      const newSet = new Set(prev)
+      const newSet = new Set(prev);
       if (newSet.has(groupId)) {
-        newSet.delete(groupId)
+        newSet.delete(groupId);
       } else {
-        newSet.add(groupId)
+        newSet.add(groupId);
       }
-      return newSet
-    })
-  }
+      return newSet;
+    });
+  };
 
   const getFieldSchema = (fieldName: string) => {
-    return schema.find((f) => f.name === fieldName)
-  }
+    return schema.find((f) => f.name === fieldName);
+  };
 
   const renderCondition = (
     condition: FilterCondition,
@@ -218,17 +209,15 @@ export default function FilterBuilder({
     index: number,
     total: number
   ) => {
-    const fieldSchema = getFieldSchema(condition.field)
-    const showOperator = index < total - 1
+    const fieldSchema = getFieldSchema(condition.field);
+    const showOperator = index < total - 1;
 
     return (
       <div key={condition.id} className="flex items-center gap-2">
         <div className="flex-1 grid grid-cols-12 gap-2">
           <Select
             value={condition.field}
-            onChange={(e) =>
-              updateCondition(groupId, condition.id, { field: e.target.value })
-            }
+            onChange={(e) => updateCondition(groupId, condition.id, { field: e.target.value })}
             className="col-span-3"
           >
             {schema.map((field) => (
@@ -242,7 +231,7 @@ export default function FilterBuilder({
             value={condition.operator}
             onChange={(e) =>
               updateCondition(groupId, condition.id, {
-                operator: e.target.value as ComparisonOperator,
+                operator: e.target.value as ComparisonOperator
               })
             }
             className="col-span-3"
@@ -255,12 +244,10 @@ export default function FilterBuilder({
           </Select>
 
           <div className="col-span-5">
-            {fieldSchema?.type === "select" && fieldSchema.options ? (
+            {fieldSchema?.type === 'select' && fieldSchema.options ? (
               <Select
                 value={condition.value}
-                onChange={(e) =>
-                  updateCondition(groupId, condition.id, { value: e.target.value })
-                }
+                onChange={(e) => updateCondition(groupId, condition.id, { value: e.target.value })}
               >
                 <option value="">Select...</option>
                 {fieldSchema.options.map((option) => (
@@ -269,12 +256,10 @@ export default function FilterBuilder({
                   </option>
                 ))}
               </Select>
-            ) : fieldSchema?.type === "boolean" ? (
+            ) : fieldSchema?.type === 'boolean' ? (
               <Select
                 value={condition.value}
-                onChange={(e) =>
-                  updateCondition(groupId, condition.id, { value: e.target.value })
-                }
+                onChange={(e) => updateCondition(groupId, condition.id, { value: e.target.value })}
               >
                 <option value="">Select...</option>
                 <option value="true">True</option>
@@ -282,12 +267,16 @@ export default function FilterBuilder({
               </Select>
             ) : (
               <Input
-                type={fieldSchema?.type === "number" ? "number" : fieldSchema?.type === "date" ? "date" : "text"}
+                type={
+                  fieldSchema?.type === 'number'
+                    ? 'number'
+                    : fieldSchema?.type === 'date'
+                      ? 'date'
+                      : 'text'
+                }
                 value={condition.value}
                 placeholder="Value..."
-                onChange={(e) =>
-                  updateCondition(groupId, condition.id, { value: e.target.value })
-                }
+                onChange={(e) => updateCondition(groupId, condition.id, { value: e.target.value })}
               />
             )}
           </div>
@@ -306,19 +295,17 @@ export default function FilterBuilder({
 
         {showOperator && (
           <div className="flex items-center gap-1 px-2">
-            <span className="text-xs font-semibold text-muted-foreground">
-              {filter.operator}
-            </span>
+            <span className="text-xs font-semibold text-muted-foreground">{filter.operator}</span>
           </div>
         )}
       </div>
-    )
-  }
+    );
+  };
 
   const renderGroup = (group: FilterGroup, depth = 0): React.ReactNode => {
-    const isExpanded = expandedGroups.has(group.id)
-    const hasNestedGroups = group.conditions.some(isFilterGroup)
-    const paddingLeft = depth * 16
+    const isExpanded = expandedGroups.has(group.id);
+    const hasNestedGroups = group.conditions.some(isFilterGroup);
+    const paddingLeft = depth * 16;
 
     return (
       <div
@@ -383,14 +370,9 @@ export default function FilterBuilder({
         <div className="flex flex-col gap-2">
           {group.conditions.map((condition, index) => {
             if (isFilterGroup(condition)) {
-              return isExpanded ? renderGroup(condition, depth + 1) : null
+              return isExpanded ? renderGroup(condition, depth + 1) : null;
             }
-            return renderCondition(
-              condition,
-              group.id,
-              index,
-              group.conditions.length
-            )
+            return renderCondition(condition, group.id, index, group.conditions.length);
           })}
         </div>
 
@@ -400,27 +382,19 @@ export default function FilterBuilder({
           </div>
         )}
       </div>
-    )
-  }
+    );
+  };
 
   return (
-    <div className={`${filterBuilderVariants({ size })} ${className ?? ""}`}>
+    <div className={`${filterBuilderVariants({ size })} ${className ?? ''}`}>
       <div className="flex items-center justify-between mb-4">
         <h3 className="font-semibold text-foreground">Filter Builder</h3>
         <div className="flex gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => addCondition(filter.id)}
-          >
+          <Button variant="secondary" size="sm" onClick={() => addCondition(filter.id)}>
             <FiPlus />
             Add Condition
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => addGroup(filter.id)}
-          >
+          <Button variant="secondary" size="sm" onClick={() => addGroup(filter.id)}>
             <FiPlus />
             Add Group
           </Button>
@@ -429,14 +403,14 @@ export default function FilterBuilder({
 
       {renderGroup(filter)}
     </div>
-  )
+  );
 }
 
 // Helper functions
 export function generateId(): string {
-  return Math.random().toString(36).substr(2, 9)
+  return Math.random().toString(36).substr(2, 9);
 }
 
 export function isFilterGroup(item: FilterCondition | FilterGroup): item is FilterGroup {
-  return "operator" in item && "conditions" in item
+  return 'operator' in item && 'conditions' in item;
 }
