@@ -1,14 +1,19 @@
 import { DatabaseSync } from "node:sqlite";
 import path from "path";
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const DEFAULT_MIGRATIONS_PATH = path.resolve(__dirname, "./migrations");
 
 export default class MigrationRunner {
   private db: DatabaseSync;
   private migrationsPath: string;
 
-  constructor(db: DatabaseSync, migrationsPath: string = "./migrations") {
+  constructor(db: DatabaseSync, migrationsPath?: string) {
     this.db = db;
-    this.migrationsPath = migrationsPath;
+    this.migrationsPath = migrationsPath || DEFAULT_MIGRATIONS_PATH;
   }
 
   public run() {
@@ -30,7 +35,7 @@ export default class MigrationRunner {
 
       if (alreadyApplied) {
         console.log(`Migration already applied: ${migration}`);
-        return;
+        continue;
       }
       const migrationPath = path.join(this.migrationsPath, migration);
       const sql = fs.readFileSync(migrationPath, "utf-8");
@@ -52,3 +57,4 @@ export default class MigrationRunner {
     }
   }
 }
+

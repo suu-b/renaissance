@@ -7,16 +7,15 @@ import {
   ZodTypeProvider,
 } from "fastify-type-provider-zod";
 
+import { loadConfig } from "./config.js";
 import { router } from "./routes/router.js";
-import servicesPlugin from "./plugins/services.js";
-import configPlugin from "./plugins/config.js";
+import servicesPlugin from "./plugins/services-plugin.js";
+import configPlugin from "./plugins/config-plugin.js";
 import sqlitePlugin from "./plugins/sqlite-plugin.js";
-
 import MigrationRunner from "./db/migrationRunner.js";
 
-import config from "./config.js";
-
 export async function buildApp() {
+  const config = loadConfig();
   const app = Fastify({
     logger: {
       level: "debug",
@@ -48,12 +47,10 @@ export async function buildApp() {
     credentials: true,
   });
 
-  // Registering Services
   app.register(configPlugin);
   app.register(sqlitePlugin);
   app.register(servicesPlugin);
 
-  // Registering the API Router
   app.register(router, { prefix: "/api/v1" });
 
   app.get("/health", async (request, reply) => {

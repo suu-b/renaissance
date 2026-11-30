@@ -13,22 +13,29 @@ if (process.contextIsolated) {
       closeWindow: () => ipcRenderer.send("close-window"),
       toggleMaximizeWindow: () => ipcRenderer.send("toggle-maximize-window"),
       openExternal: (url: string) => ipcRenderer.send("open-external", url),
-
-      folderExists: (folderName: string): Promise<boolean> => ipcRenderer.invoke('folder-exists', folderName),
-      checkSqliteInstalled: (): Promise<boolean> => ipcRenderer.invoke('check-sqlite-installed'),
-      checkGitInstalled: (): Promise<boolean> => ipcRenderer.invoke('check-git-installed'),
-      checkFolderExists: (folderPath: string): Promise<boolean> => ipcRenderer.invoke('check-folder-exists', folderPath),
-      checkLeftovers: (): Promise<boolean> => ipcRenderer.invoke('check-leftovers'),
-      doSetup: (withAccount: boolean): Promise<{ success: boolean; error?: string; workspacePath?: string }> => ipcRenderer.invoke('do-setup', withAccount),
       saveUserProfile: (profile: object): Promise<{ success: boolean; error?: string }> => ipcRenderer.invoke('save-user-profile', profile),
       loadUserProfile: (): Promise<{ success: boolean; profile?: object; error?: string }> => ipcRenderer.invoke('load-user-profile'),
       getServerPort: (): Promise<number> => ipcRenderer.invoke('get-port'),
-      loadManifest: (): Promise<any> => ipcRenderer.invoke('load-manifest'),
-      saveManifest: (manifest: any): Promise<{ success: boolean }> => ipcRenderer.invoke('save-manifest', manifest),
-      ensureGitInstalled: (): Promise<string> => ipcRenderer.invoke('ensure-git-installed'),
-      ensureSqliteInstalled: (): Promise<string> => ipcRenderer.invoke('ensure-sqlite-installed'),
-      completeSetup: (withAccount: boolean): Promise<any> => ipcRenderer.invoke('complete-setup', withAccount),
-      checkSetupState: (): Promise<any> => ipcRenderer.invoke('check-setup-state')
+      startUp: (): Promise<void> => ipcRenderer.invoke('start-up'),
+      onSelectUser: (callback: (users: Array<any>) => void) => {
+        const handler = (_event: any, users: any) => callback(users)
+        ipcRenderer.on('onboarding:select-user', handler)
+        return () => ipcRenderer.removeListener('onboarding:select-user', handler)
+      },
+      onSelectWorkspace: (callback: (workspaces: Array<any>) => void) => {
+        const handler = (_event: any, workspaces: any) => callback(workspaces)
+        ipcRenderer.on('onboarding:select-workspace', handler)
+        return () => ipcRenderer.removeListener('onboarding:select-workspace', handler)
+      },
+      submitUserChoice: (userId: string) => {
+        ipcRenderer.send('onboarding:user-selected', userId)
+      },
+      submitWorkspaceChoice: (workspace: { id: string; name: string }) => {
+        ipcRenderer.send('onboarding:workspace-selected', workspace)
+      },
+      notifyRendererReady: () => {
+        ipcRenderer.send('renderer:ready')
+      }
     })
   } catch (error) {
     console.error(error)
@@ -43,20 +50,29 @@ if (process.contextIsolated) {
     closeWindow: () => ipcRenderer.send("close-window"),
     toggleMaximizeWindow: () => ipcRenderer.send("toggle-maximize-window"),
     openExternal: (url: string) => ipcRenderer.send("open-external", url),
-    folderExists: (folderName: string): Promise<boolean> => ipcRenderer.invoke('folder-exists', folderName),
-    checkSqliteInstalled: (): Promise<boolean> => ipcRenderer.invoke('check-sqlite-installed'),
-    checkGitInstalled: (): Promise<boolean> => ipcRenderer.invoke('check-git-installed'),
-    checkFolderExists: (folderPath: string): Promise<boolean> => ipcRenderer.invoke('check-folder-exists', folderPath),
-    checkLeftovers: (): Promise<boolean> => ipcRenderer.invoke('check-leftovers'),
-    doSetup: (withAccount: boolean): Promise<{ success: boolean; error?: string; workspacePath?: string }> => ipcRenderer.invoke('do-setup', withAccount),
     saveUserProfile: (profile: object): Promise<{ success: boolean; error?: string }> => ipcRenderer.invoke('save-user-profile', profile),
     loadUserProfile: (): Promise<{ success: boolean; profile?: object; error?: string }> => ipcRenderer.invoke('load-user-profile'),
     getServerPort: (): Promise<number> => ipcRenderer.invoke('get-port'),
-    loadManifest: (): Promise<any> => ipcRenderer.invoke('load-manifest'),
-    saveManifest: (manifest: any): Promise<{ success: boolean }> => ipcRenderer.invoke('save-manifest', manifest),
-    ensureGitInstalled: (): Promise<string> => ipcRenderer.invoke('ensure-git-installed'),
-    ensureSqliteInstalled: (): Promise<string> => ipcRenderer.invoke('ensure-sqlite-installed'),
-    completeSetup: (withAccount: boolean): Promise<any> => ipcRenderer.invoke('complete-setup', withAccount),
-    checkSetupState: (): Promise<any> => ipcRenderer.invoke('check-setup-state')
+    startUp: (): Promise<void> => ipcRenderer.invoke('start-up'),
+
+    onSelectUser: (callback: (users: Array<any>) => void) => {
+      const handler = (_event: any, users: any) => callback(users)
+      ipcRenderer.on('onboarding:select-user', handler)
+      return () => ipcRenderer.removeListener('onboarding:select-user', handler)
+    },
+    onSelectWorkspace: (callback: (workspaces: Array<any>) => void) => {
+      const handler = (_event: any, workspaces: any) => callback(workspaces)
+      ipcRenderer.on('onboarding:select-workspace', handler)
+      return () => ipcRenderer.removeListener('onboarding:select-workspace', handler)
+    },
+    submitUserChoice: (userId: string) => {
+      ipcRenderer.send('onboarding:user-selected', userId)
+    },
+    submitWorkspaceChoice: (workspace: { id: string; name: string }) => {
+      ipcRenderer.send('onboarding:workspace-selected', workspace)
+    },
+    notifyRendererReady: () => {
+      ipcRenderer.send('renderer:ready')
+    }
   }
 }

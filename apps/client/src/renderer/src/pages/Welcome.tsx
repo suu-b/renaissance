@@ -1,242 +1,273 @@
 import React, { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
+import { FiUser, FiFolder, FiChevronRight, FiCheck } from "react-icons/fi"
 
 import { useWorkspace } from "../context/WorkspaceContext"
+import { useAuth } from "../context/AuthContext"
 
 import Page from "../components/layout/Page"
 import Button from "../components/ui/Button"
 import Typography from "../components/ui/Typography"
 
+interface UserOption {
+    id: string;
+    displayName?: string;
+    username?: string;
+    name?: string;
+}
+
+interface WorkspaceOption {
+    id: string;
+    name: string;
+    path?: string;
+    status?: string;
+}
+
+interface StartupSummary {
+    user: { id: string; name: string };
+    workspace: { id: string; name: string; path: string };
+    serverPort: number;
+}
+
 export default function Welcome(): React.JSX.Element {
     const { setWorkspacePath } = useWorkspace();
-
+    const { setUser } = useAuth();
     const navigate = useNavigate();
-    const [setupStatus, setSetupStatus] = useState<'idle' | 'checking' | 'setup_needed' | 'doing_setup' | 'complete' | 'error' | 'leftovers_detected'>('idle');
-    const [setupStep, setSetupStep] = useState<string>('');
+
+    const [status, setStatus] = useState<'idle' | 'running' | 'prompt_user' | 'prompt_workspace' | 'ready' | 'error'>('idle');
+    const [statusMessage, setStatusMessage] = useState<string>('Getting your space ready...');
     const [errorMessage, setErrorMessage] = useState<string>('');
 
-    const handleContinueWithoutAccount = async () => {
-        console.log('Continue without Account button clicked');
-        // Check for leftovers from previous installations
-        try {
-            console.log('Calling checkLeftovers...');
-            const leftovers = await window.api.checkLeftovers();
-            console.log('Leftovers result:', leftovers);
-
-            if (leftovers) {
-                // User has previous workspace, show message
-                console.log('Setting status to leftovers_detected');
-                setSetupStatus('leftovers_detected');
-            } else {
-                // No leftovers, proceed with setup
-                console.log('No leftovers, calling checkUserSetup');
-                checkUserSetup();
-            }
-        } catch (error) {
-            console.error('Error checking leftovers:', error);
-            // On error, proceed with setup
-            console.log('Error occurred, proceeding with setup anyway');
-            checkUserSetup();
-        }
-    };
-
-    const checkUserSetup = async () => {
-        console.log('checkUserSetup called');
-        setSetupStatus('checking');
-        console.log('Status set to checking');
-
-        try {
-            setSetupStep('Checking your setup state...');
-            const setupState = await window.api.checkSetupState();
-            console.log('Setup state:', setupState);
-
-            if (setupState.setupComplete) {
-                // Setup already complete, proceed to dashboard
-                console.log('Setup already complete, proceeding to dashboard');
-                setSetupStatus('complete');
-                setTimeout(() => {
-                    window.api.maximizeWindow();
-                    navigate("/dashboard");
-                }, 500);
-            } else {
-                // Setup needed
-                console.log('Setup needed, setting setup_needed');
-                setSetupStatus('setup_needed');
-            }
-        } catch (error) {
-            console.error('Setup check failed:', error);
-            setSetupStatus('setup_needed'); // Fallback to setup on error
-        }
-    };
-
-    const performSetup = async () => {
-        setSetupStatus('doing_setup');
-        setSetupStep('Installing dependencies...');
-
-        try {
-            // Pass false for withAccount since this is the "Continue without Account" flow
-            const result = await window.api.completeSetup(false);
-
-            if (result.success) {
-                // Setup successful, verify again
-                setSetupStep('Finalizing setup...');
-                await checkUserSetup();
-                setWorkspacePath(result.workspacePath || null);
-            } else {
-                setSetupStatus('error');
-                setErrorMessage(result.error || 'Setup failed');
-            }
-        } catch (error) {
-            console.error('Setup failed:', error);
-            setSetupStatus('error');
-            setErrorMessage('Setup failed');
-        }
-    };
-
-    const handleSignIn = async () => {
-        // OAuth removed - button is unresponsive
-        console.log("Sign In button clicked - OAuth functionality removed");
-    };
+    const [userOptions, setUserOptions] = useState<UserOption[]>([]);
+    const [workspaceOptions, setWorkspaceOptions] = useState<WorkspaceOption[]>([]);
+    const [startupResult, setStartupResult] = useState<StartupSummary | null>(null);
 
     useEffect(() => {
-        if (setupStatus === 'idle') {
-            checkUserSetup();
+        const cleanUpUser = window.api.onSelectUser((users: UserOption[]) => {
+            setUserOptions(users);
+            setStatus('prompt_user');
+            setStatusMessage('Choose your author profile');
+        });
+
+        const cleanUpWorkspaces = window.api.onSelectWorkspace((workspaces: WorkspaceOption[]) => {
+            setWorkspaceOptions(workspaces);
+            setStatus('prompt_workspace');
+            setStatusMessage('Choose a workspace to open');
+        });
+
+        window.api.notifyRendererReady?.();
+
+        return () => {
+            cleanUpUser();
+            cleanUpWorkspaces();
+        };
+    }, []);
+
+    const handleStart = async () => {
+        setStatus('running');
+        setStatusMessage('Opening Renaissance...');
+        setErrorMessage('');
+
+        try {
+            const result = await window.api.startUp();
+            setStartupResult(result);
+            if (result.user) {
+                setUser({
+                    id: result.user.id,
+                    username: result.user.name || 'Author',
+                    name: result.user.name || 'Author',
+                    email: '',
+                    location: '',
+                    projectCount: 0
+                });
+            }
+            if (result.workspace?.path) {
+                setWorkspacePath(result.workspace.path);
+            }
+            setStatus('ready');
+            setStatusMessage('Ready');
+        } catch (error) {
+            console.error('Startup failed:', error);
+            setStatus('error');
+            setErrorMessage(error instanceof Error ? error.message : 'Unable to start. Please try again.');
         }
-    }, [setupStatus, checkUserSetup]);
+    };
+
+    const handleSelectUser = (userId: string) => {
+        setStatus('running');
+        setStatusMessage('Signing in...');
+        window.api.submitUserChoice(userId);
+    };
+
+    const handleSelectWorkspace = (workspace: { id: string; name: string }) => {
+        setStatus('running');
+        setStatusMessage('Loading your workspace...');
+        window.api.submitWorkspaceChoice(workspace);
+    };
+
+    const handleEnterDashboard = () => {
+        window.api.maximizeWindow();
+        navigate("/dashboard");
+    };
+
+    const isPrompting = status === 'prompt_user' || status === 'prompt_workspace';
 
     return (
         <Page alignment="center">
-            <div className="flex flex-col gap-3 max-w-[50vw]">
-                <Typography variant="h1">Renaissance</Typography>
+            <div className={`flex flex-col gap-3 ${isPrompting ? 'w-full max-w-md' : 'max-w-[50vw]'}`}>
+                {!isPrompting && (
+                    <>
+                        <Typography variant="h1">Renaissance</Typography>
 
-                <Typography variant="lead" className="text-muted-foreground">
-                    A bower for thee. A quiet place for thought, creation, and things worth keeping.
-                </Typography>
+                        <Typography variant="lead" className="text-muted-foreground">
+                            A bower for thee. A quiet place for thought, creation, and things worth keeping.
+                        </Typography>
+                    </>
+                )}
 
-                {setupStatus !== 'idle' ? (
-                    <div className="flex flex-col justify-start items-start gap-6 mt-8">
-                        {setupStatus === 'checking' ? (
-                            <div className="flex flex-col gap-4 w-full">
-                                <div className="flex items-center gap-4">
-                                    <div className="relative">
-                                        <div className="animate-spin h-5 w-5 border-2 border-current border-t-transparent rounded-full"></div>
-                                    </div>
-                                    <Typography variant="muted" className="transition-all duration-300">
-                                        {setupStep}
-                                    </Typography>
-                                </div>
-                                <div className="h-1 bg-foreground/10 rounded-full overflow-hidden w-48">
-                                    <div className="h-full bg-current animate-pulse rounded-full" style={{ width: '60%' }}></div>
-                                </div>
-                            </div>
-                        ) : setupStatus === 'setup_needed' ? (
-                            <div className="flex flex-col gap-4 w-full">
-                                <div className="flex items-center gap-2">
-                                    <div className="text-2xl mt-1">�</div>
-                                    <Typography variant="muted" className="mt-1">
-                                        Your workspace awaits creation
-                                    </Typography>
-                                </div>
-                                <Button
-                                    variant="primary"
-                                    size="sm"
-                                    onClick={performSetup}
-                                >
-                                    Begin Setup
-                                </Button>
-                            </div>
-                        ) : setupStatus === 'leftovers_detected' ? (
-                            <div className="flex flex-col gap-4 w-full">
-                                <div className="flex items-start gap-3">
-                                    <div className="text-2xl mt-1">📁</div>
-                                    <div className="flex flex-col gap-2">
-                                        <Typography variant="muted">
-                                            We found your previous workspace
-                                        </Typography>
-                                        <Typography variant="small" className="text-muted-foreground/70">
-                                            It looks like you've used Renaissance before. We found your existing workspace folder.
-                                        </Typography>
-                                    </div>
-                                </div>
-                                <Button
-                                    variant="primary"
-                                    size="sm"
-                                    onClick={performSetup}
-                                >
-                                    Still Continue
-                                </Button>
-                            </div>
-                        ) : setupStatus === 'doing_setup' ? (
-                            <div className="flex flex-col gap-4 w-full">
-                                <div className="flex items-center gap-4">
-                                    <div className="relative">
-                                        <div className="animate-spin h-5 w-5 border-2 border-current border-t-transparent rounded-full"></div>
-                                    </div>
-                                    <Typography variant="muted" className="transition-all duration-300">
-                                        {setupStep}
-                                    </Typography>
-                                </div>
-                                <div className="h-1 bg-foreground/10 rounded-full overflow-hidden w-48">
-                                    <div className="h-full bg-current animate-pulse rounded-full" style={{ width: '80%' }}></div>
-                                </div>
-                            </div>
-                        ) : setupStatus === 'complete' ? (
-                            <div className="flex items-center gap-4 animate-fade-in">
-                                <div className="w-8 h-8 rounded-full bg-green-500/20 flex items-center justify-center">
-                                    <div className="text-green-500 text-lg">✓</div>
-                                </div>
-                                <div className="flex flex-col gap-1">
-                                    <Typography variant="muted">
-                                        Setup complete
-                                    </Typography>
-                                    <Typography variant="small" className="text-muted-foreground/70">
-                                        Redirecting to dashboard...
-                                    </Typography>
-                                </div>
-                            </div>
-                        ) : setupStatus === 'error' ? (
-                            <div className="flex flex-col gap-4 w-full">
-                                <div className="flex items-start gap-3">
-                                    <div className="text-2xl mt-1">⚠️</div>
-                                    <div className="flex flex-col gap-2">
-                                        <Typography variant="muted" className="text-red-400">
-                                            {errorMessage}
-                                        </Typography>
-                                        <Typography variant="small" className="text-muted-foreground/70">
-                                            Please resolve the issue and try again.
-                                        </Typography>
-                                    </div>
-                                </div>
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    onClick={checkUserSetup}
-                                >
-                                    Retry Setup
-                                </Button>
-                            </div>
-                        ) : null}
-                    </div>
-                ) : (
+                {status === 'idle' && (
                     <div className="flex flex-col gap-6 mt-8">
                         <div className="h-px bg-foreground/10 w-full"></div>
                         <div className="flex justify-start items-center gap-4">
                             <Button
                                 variant="primary"
                                 size="sm"
-                                onClick={handleSignIn}
+                                onClick={handleStart}
                             >
-                                Sign In
-                            </Button>
-
-                            <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={handleContinueWithoutAccount}
-                            >
-                                Continue without Account
+                                Start
                             </Button>
                         </div>
+                    </div>
+                )}
+
+                {status === 'running' && (
+                    <div className="flex flex-col gap-4 w-full mt-8">
+                        <div className="flex items-center gap-4">
+                            <div className="animate-spin h-5 w-5 border-2 border-foreground/30 border-t-foreground rounded-full" />
+                            <Typography variant="muted" className="transition-all duration-300">
+                                {statusMessage}
+                            </Typography>
+                        </div>
+                        <div className="h-1 bg-foreground/10 rounded-full overflow-hidden w-56">
+                            <div className="h-full bg-current animate-pulse rounded-full" style={{ width: '70%' }}></div>
+                        </div>
+                    </div>
+                )}
+
+                {status === 'prompt_user' && (
+                    <div className="flex flex-col gap-4 w-full mt-6">
+                        <div>
+                            <Typography variant="h3" className="text-lg font-medium">
+                                Choose an account
+                            </Typography>
+                            <Typography variant="muted" className="text-xs mt-1">
+                                Select a profile to continue to Renaissance
+                            </Typography>
+                        </div>
+
+                        <div className="flex flex-col divide-y divide-foreground/10 border border-foreground/15 rounded-xl overflow-hidden bg-foreground/[0.02]">
+                            {userOptions.map((user) => {
+                                const displayName = user.displayName || user.username || user.name || 'Author';
+                                return (
+                                    <button
+                                        key={user.id}
+                                        type="button"
+                                        onClick={() => handleSelectUser(user.id)}
+                                        className="flex items-center gap-4 p-4 text-left transition-colors duration-200 hover:bg-foreground/5 cursor-pointer group focus:outline-none focus:bg-foreground/5"
+                                    >
+                                        <div className="w-10 h-10 rounded-full bg-foreground/10 flex items-center justify-center shrink-0 text-foreground/70 group-hover:bg-foreground/15 transition-colors">
+                                            <FiUser className="w-5 h-5" />
+                                        </div>
+                                        <div className="flex flex-col min-w-0 flex-1">
+                                            <span className="font-medium text-sm text-foreground truncate">
+                                                {displayName}
+                                            </span>
+                                            {user.username && user.displayName && user.username !== user.displayName && (
+                                                <span className="text-xs text-muted-foreground truncate">
+                                                    @{user.username}
+                                                </span>
+                                            )}
+                                        </div>
+                                        <FiChevronRight className="w-4 h-4 text-foreground/40 group-hover:text-foreground/80 group-hover:translate-x-0.5 transition-all" />
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
+
+                {status === 'prompt_workspace' && (
+                    <div className="flex flex-col gap-4 w-full mt-6">
+                        <div>
+                            <Typography variant="h3" className="text-lg font-medium">
+                                Choose a workspace
+                            </Typography>
+                            <Typography variant="muted" className="text-xs mt-1">
+                                Select where your manuscripts and notes are stored
+                            </Typography>
+                        </div>
+
+                        <div className="flex flex-col divide-y divide-foreground/10 border border-foreground/15 rounded-xl overflow-hidden bg-foreground/[0.02]">
+                            {workspaceOptions.map((ws) => (
+                                <button
+                                    key={ws.id}
+                                    type="button"
+                                    onClick={() => handleSelectWorkspace({ id: ws.id, name: ws.name })}
+                                    className="flex items-center gap-4 p-4 text-left transition-colors duration-200 hover:bg-foreground/5 cursor-pointer group focus:outline-none focus:bg-foreground/5"
+                                >
+                                    <div className="w-10 h-10 rounded-full bg-foreground/10 flex items-center justify-center shrink-0 text-foreground/70 group-hover:bg-foreground/15 transition-colors">
+                                        <FiFolder className="w-5 h-5" />
+                                    </div>
+                                    <div className="flex flex-col min-w-0 flex-1">
+                                        <span className="font-medium text-sm text-foreground truncate">
+                                            {ws.name}
+                                        </span>
+                                        <span className="text-xs text-muted-foreground">
+                                            Workspace
+                                        </span>
+                                    </div>
+                                    <FiChevronRight className="w-4 h-4 text-foreground/40 group-hover:text-foreground/80 group-hover:translate-x-0.5 transition-all" />
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
+                {status === 'ready' && startupResult && (
+                    <div className="flex flex-col items-start gap-5 w-full mt-8 animate-fade-in">
+                        <div className="flex items-center gap-3">
+                            <div className="w-7 h-7 rounded-full bg-foreground/10 flex items-center justify-center text-foreground">
+                                <FiCheck className="w-4 h-4" />
+                            </div>
+                            <Typography variant="p" className="text-sm font-medium">
+                                Ready to write, {startupResult.user.name}
+                            </Typography>
+                        </div>
+
+                        <div className="flex justify-start items-center">
+                            <Button
+                                variant="primary"
+                                size="sm"
+                                onClick={handleEnterDashboard}
+                            >
+                                Continue to Dashboard
+                            </Button>
+                        </div>
+                    </div>
+                )}
+
+                {status === 'error' && (
+                    <div className="flex flex-col items-center gap-4 mt-4 text-center">
+                        <Typography variant="muted" className="text-red-400 text-sm">
+                            {errorMessage}
+                        </Typography>
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            onClick={handleStart}
+                        >
+                            Try Again
+                        </Button>
                     </div>
                 )}
             </div>

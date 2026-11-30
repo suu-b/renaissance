@@ -2,13 +2,14 @@ import { z } from "zod";
 import { UserSchema, SortObjectSchema, FilterObjectSchema } from "./common.js";
 
 export const ProjectSchema = z.object({
-    id: z.uuid(),
+    id: z.string(),
+    workspaceId: z.string().optional(),
     name: z.string().min(1),
     description: z.string(),
-    isPrivate: z.boolean(),
+    isPrivate: z.boolean().default(true),
     updatedAt: z.coerce.date(),
     createdAt: z.coerce.date(),
-    owner: UserSchema,
+    owner: UserSchema.optional(),
     contributors: z.array(UserSchema).default([]),
     defaultBranch: z.string().nullable()
 });
@@ -16,6 +17,7 @@ export const ProjectSchema = z.object({
 export type ProjectObject = z.infer<typeof ProjectSchema>;
 
 export const SearchProjectRequestSchema = z.object({
+    workspaceId: z.string().optional(),
     includePrivate: z.boolean().default(true),
     limit: z.number().int().min(1).max(100).default(25),
     offset: z.number().int().min(0).default(0),
@@ -33,6 +35,7 @@ export const GlobalSearchProjectRequestSchema = SearchProjectRequestSchema.exten
 export type GlobalSearchProjectRequestObject = z.infer<typeof GlobalSearchProjectRequestSchema>;
 
 export const CreateProjectRequestSchema = z.object({
+    workspaceId: z.string().optional(),
     name: z.string().min(1),
     description: z.string().default(""),
     isPrivate: z.boolean().default(true)
@@ -55,7 +58,7 @@ export const ProjectHistorySchema = z.object({
 export type ProjectHistoryObject = z.infer<typeof ProjectHistorySchema>;
 
 export const UpdateProjectRequestSchema = z.object({
-    id: z.uuid(),
+    id: z.string().optional(),
     name: z.string().min(1).optional(),
     description: z.string().optional(),
     isPrivate: z.boolean().optional()
@@ -64,13 +67,13 @@ export const UpdateProjectRequestSchema = z.object({
 export type UpdateProjectRequestObject = z.infer<typeof UpdateProjectRequestSchema>;
 
 export const DeleteProjectRequestSchema = z.object({
-    id: z.uuid()
+    id: z.string().optional()
 });
 
 export type DeleteProjectRequestObject = z.infer<typeof DeleteProjectRequestSchema>;
 
 export const GetCommitDiffRequestSchema = z.object({
-    project: z.uuid(),
+    project: z.string(),
     filePath: z.string().min(1),
     hash: z.string().min(1),
     branch: z.union([z.string(), z.array(z.string())]).optional()
@@ -79,21 +82,31 @@ export const GetCommitDiffRequestSchema = z.object({
 export type GetCommitDiffRequestObject = z.infer<typeof GetCommitDiffRequestSchema>;
 
 export const GetBranchesRequestSchema = z.object({
-    projectId: z.uuid()
+    projectId: z.string()
 });
 
 export type GetBranchesRequestObject = z.infer<typeof GetBranchesRequestSchema>;
 
+export const CreateBranchRequestSchema = z.object({
+    projectId: z.string().optional(),
+    name: z.string().optional(),
+    branchName: z.string().optional(),
+    fromBranch: z.string().optional()
+});
+
+export type CreateBranchRequestObject = z.infer<typeof CreateBranchRequestSchema>;
+
 export const DeleteBranchRequestSchema = z.object({
-    branchId: z.uuid()
+    branchId: z.string().optional()
 });
 
 export type DeleteBranchRequestObject = z.infer<typeof DeleteBranchRequestSchema>;
 
 export const BranchSchema = z.object({
-    id: z.uuid(),
+    id: z.string(),
+    name: z.string().optional(),
     branchName: z.string(),
-    projectId: z.uuid(),
+    projectId: z.string(),
     createdAt: z.coerce.date(),
     updatedAt: z.coerce.date()
 });
@@ -101,9 +114,11 @@ export const BranchSchema = z.object({
 export type BranchObject = z.infer<typeof BranchSchema>;
 
 export const GetBranchDiffRequestSchema = z.object({
-    projectId: z.uuid(),
-    sourceBranch: z.string().min(1),
-    targetBranch: z.string().min(1)
+    projectId: z.string(),
+    sourceBranch: z.string().optional(),
+    targetBranch: z.string().optional(),
+    base: z.string().optional(),
+    target: z.string().optional()
 });
 
 export type GetBranchDiffRequestObject = z.infer<typeof GetBranchDiffRequestSchema>;
@@ -123,11 +138,13 @@ export const GetBranchDiffResponseSchema = z.object({
 export type GetBranchDiffResponseObject = z.infer<typeof GetBranchDiffResponseSchema>;
 
 export const MergeBranchRequestSchema = z.object({
-    projectId: z.uuid(),
-    mainBranchId: z.string().min(1),
-    mergeBranchId: z.string().min(1),
+    projectId: z.string(),
+    mainBranchId: z.string().optional(),
+    mergeBranchId: z.string().optional(),
     mainBranchName: z.string().optional(),
     mergeBranchName: z.string().optional(),
+    source: z.string().optional(),
+    target: z.string().optional(),
     message: z.string().optional()
 });
 

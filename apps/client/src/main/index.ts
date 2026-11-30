@@ -1,12 +1,77 @@
-import { app, shell, BrowserWindow } from 'electron'
-import { spawn } from 'node:child_process'
-import { join } from 'path'
+import { app, shell, BrowserWindow, ipcMain } from 'electron'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import fs from 'node:fs'
 import path from 'node:path'
-import { RENAISSANCE_INSTALL_PATH, RENAISSANCE_RUNTIME_PATH } from './config'
-import { registerIpcHandlers } from './ipc'
+import { join } from 'path'
+
+import {
+  RENAISSANCE_INSTALL_PATH,
+  RENAISSANCE_RUNTIME_PATH,
+  USER_RENAISSANCE_PROFILE_PATH,
+  USER_RENAISSANCE_DIR_PATH,
+  GIT_VERSION,
+  SQLITE_VERSION
+} from './config'
+import { Startup } from './startup'
+
+export function saveUserProfile(profile: object): { success: boolean; error?: string } {
+  try {
+    const profileDir = path.dirname(USER_RENAISSANCE_PROFILE_PATH)
+    if (!fs.existsSync(profileDir)) {
+      fs.mkdirSync(profileDir, { recursive: true })
+    }
+    fs.writeFileSync(USER_RENAISSANCE_PROFILE_PATH, JSON.stringify(profile, null, 2), 'utf-8')
+    console.log('User profile saved to:', USER_RENAISSANCE_PROFILE_PATH)
+    return { success: true }
+  } catch (error) {
+    console.error('Failed to save user profile:', error)
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+export function loadUserProfile(): {
+  success: boolean
+  profile?: object
+  error?: string
+} {
+  try {
+    if (!fs.existsSync(USER_RENAISSANCE_PROFILE_PATH)) {
+      return { success: false, error: 'No profile found' }
+    }
+    const raw = fs.readFileSync(USER_RENAISSANCE_PROFILE_PATH, 'utf-8')
+    const profile = JSON.parse(raw)
+    return { success: true, profile }
+  } catch (error) {
+    console.error('Failed to load user profile:', error)
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Unknown error',
+    }
+  }
+}
+
+ipcMain.on('ping', () => console.log('pong'))
+ipcMain.on('minimize-window', () => mainWindow?.minimize())
+ipcMain.on('maximize-window', () => mainWindow?.maximize())
+ipcMain.on('toggle-maximize-window', () => {
+  if (!mainWindow) return
+  if (mainWindow.isMaximized()) {
+    mainWindow.unmaximize()
+  } else {
+    mainWindow.maximize()
+  }
+})
+ipcMain.on('close-window', () => mainWindow?.close())
+ipcMain.on('open-external', (_event, url: string) => shell.openExternal(url))
+
+ipcMain.handle('get-port', () => serverPort)
+ipcMain.handle('save-user-profile', (_, profile: object) => saveUserProfile(profile))
+ipcMain.handle('load-user-profile', () => loadUserProfile())
+
 
 
 if (!fs.existsSync(RENAISSANCE_RUNTIME_PATH)) {
@@ -15,6 +80,26 @@ if (!fs.existsSync(RENAISSANCE_RUNTIME_PATH)) {
 
 let mainWindow: BrowserWindow | null = null
 let serverPort: number | null = null
+
+ipcMain.handle('start-up', async () => {
+  if (!mainWindow) {
+    throw new Error('Main window not initialized');
+  }
+
+  const startup_cl = new Startup(
+    RENAISSANCE_INSTALL_PATH,
+    RENAISSANCE_RUNTIME_PATH,
+    USER_RENAISSANCE_DIR_PATH,
+    GIT_VERSION,
+    SQLITE_VERSION,
+    app.isPackaged,
+    mainWindow
+  );
+
+  const result = await startup_cl.main();
+  serverPort = result.serverPort;
+  return result;
+})
 
 const gotTheLock = app.requestSingleInstanceLock()
 
@@ -29,57 +114,7 @@ if (!gotTheLock) {
   })
 }
 
-async function startServer() {
-  const { default: getPort } = await import('get-port')
-  serverPort = await getPort()
-
-  const isDev = !app.isPackaged
-  console.log('ISDEV:', isDev)
-  if (isDev) {
-    spawn('pnpm', ['--filter', '@renaissance/server', 'dev'], {
-      env: {
-        ...process.env,
-        PORT: String(serverPort),
-        RENAISSANCE_INSTALL_PATH,
-        RENAISSANCE_RUNTIME_PATH,
-        
-      },
-      stdio: 'inherit',
-    })
-  } else {
-    const bundleJs = path.join(process.resourcesPath, 'server-bin', 'index.cjs')
-
-    if (!fs.existsSync(bundleJs)) {
-      console.error(`Server bundle not found at: ${bundleJs}`)
-      console.error('Falling back to development mode')
-      spawn('pnpm', ['--filter', '@renaissance/server', 'dev'], {
-        env: {
-          ...process.env,
-          PORT: String(serverPort),
-          RENAISSANCE_INSTALL_PATH,
-          RENAISSANCE_RUNTIME_PATH,
-        },
-        stdio: 'inherit',
-      })
-    } else {
-      spawn(process.execPath, ['--no-warnings', bundleJs], {
-        env: {
-          ...process.env,
-          PORT: String(serverPort),
-          RENAISSANCE_INSTALL_PATH,
-          RENAISSANCE_RUNTIME_PATH,
-          ELECTRON_RUN_AS_NODE: '1',
-        },
-        stdio: 'inherit',
-      })
-    }
-  }
-
-  return serverPort
-}
-
 function createWindow(): void {
-  // Create the browser window.
   mainWindow = new BrowserWindow({
     title: 'Renaissance',
     width: 900,
@@ -120,9 +155,6 @@ app.setName('Renaissance')
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
 app.whenReady().then(() => {
-  // Spawn the local fastify server
-  startServer()
-
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')
 
@@ -130,12 +162,6 @@ app.whenReady().then(() => {
   // and ignore CommandOrControl + R in production.
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window)
-  })
-
-  // Register all IPC handlers
-  registerIpcHandlers({
-    getMainWindow: () => mainWindow,
-    getServerPort: () => serverPort,
   })
 
   createWindow()

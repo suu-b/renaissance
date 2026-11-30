@@ -11,7 +11,7 @@ export default fp(async (app: FastifyInstance) => {
   app.log.info("Initializing SQLite database...");
 
   const paths = envPaths("renaissance");
-  const dataDir = paths.data;
+  const dataDir = app.config?.USER_DATA_PATH || paths.data;
   fs.mkdirSync(dataDir, { recursive: true });
 
   const dbPath = path.join(dataDir, "renaissance.db");
@@ -22,7 +22,6 @@ export default fp(async (app: FastifyInstance) => {
     `);
 
   app.decorate("db", db);
-  // app.decorate("dbPath", dbPath); // if required, then uncomment
   app.addHook("onClose", () => {
     db.close();
     app.log.info("SQLite database closed.");

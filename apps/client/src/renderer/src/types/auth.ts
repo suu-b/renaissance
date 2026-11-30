@@ -19,6 +19,7 @@ export type AuthContextType = {
     email: string | null;
     checkAuth: () => Promise<void>;
     setAuthenticatedUser: (email: string) => Promise<void>;
+    setUser: (user: UserProfile | null) => void;
     logout: () => Promise<void>;
 };
 

@@ -107,5 +107,55 @@ export const Errors = {
     PROJECT_DELETE_FAILED: {
         code: "PROJECT_DELETE_FAILED",
         message: "Failed to delete project"
+    },
+
+    INTERNAL_SERVER_ERROR: {
+        code: "INTERNAL_SERVER_ERROR",
+        message: "An internal server error occurred"
+    },
+
+    INVALID_REQUEST: {
+        code: "INVALID_REQUEST",
+        message: "Invalid request parameters"
+    },
+
+    RESOURCE_NOT_FOUND: {
+        code: "RESOURCE_NOT_FOUND",
+        message: "Requested resource was not found"
+    },
+
+    BRANCH_ALREADY_EXISTS: {
+        code: "BRANCH_ALREADY_EXISTS",
+        message: "Branch already exists"
+    },
+
+    BRANCH_NOT_FOUND: {
+        code: "BRANCH_NOT_FOUND",
+        message: "Branch not found"
+    },
+
+    BRANCH_CREATE_FAILED: {
+        code: "BRANCH_CREATE_FAILED",
+        message: "Failed to create branch"
+    },
+
+    BRANCH_DELETE_FAILED: {
+        code: "BRANCH_DELETE_FAILED",
+        message: "Failed to delete branch"
+    },
+
+    BRANCH_DIFF_FAILED: {
+        code: "BRANCH_DIFF_FAILED",
+        message: "Failed to compare branches"
+    },
+
+    BRANCH_MERGE_FAILED: {
+        code: "BRANCH_MERGE_FAILED",
+        message: "Failed to merge branches"
+    },
+
+    CANNOT_DELETE_DEFAULT_BRANCH: {
+        code: "CANNOT_DELETE_DEFAULT_BRANCH",
+        message: "Cannot delete the default branch"
     }
 } as const;

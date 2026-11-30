@@ -3,14 +3,16 @@ import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { promisify } from 'node:util';
 import path from 'node:path';
 import os from 'node:os';
-import getPort from 'get-port';
 
 import extract from 'extract-zip';
+import { BrowserWindow, ipcMain } from 'electron';
 
 // TODOS:
 // - windows 64 bit and x64 for linux support
 
 export class Startup {
+  private mainWindow: BrowserWindow
+
   private installPath: string;
   private runtimePath: string;
   private userPath: string;
@@ -18,7 +20,6 @@ export class Startup {
   private gitVersion: string;
   private sqliteVersion: string;
 
-  private isDevelopment: boolean;
   private isPackaged: boolean;
 
   constructor(
@@ -27,19 +28,23 @@ export class Startup {
     userPath: string,
     gitVersion: string,
     sqliteVersion: string,
-    isDevelopment: boolean,
-    isPackaged: boolean
+    isPackaged: boolean,
+    mainWindow: BrowserWindow
   ) {
     this.installPath = installPath;
     this.runtimePath = runtimePath;
     this.userPath = userPath;
     this.gitVersion = gitVersion;
     this.sqliteVersion = sqliteVersion;
-    this.isDevelopment = isDevelopment;
     this.isPackaged = isPackaged;
+    this.mainWindow = mainWindow;
   }
 
-  async main() {
+  async main(): Promise<{
+    user: { id: string; name?: string };
+    workspace: { id: string; name: string; path: string };
+    serverPort: number;
+  }> {
     try {
       console.log('Beginning startup...');
       console.log('Beginning Application-level initialization...');
@@ -48,21 +53,39 @@ export class Startup {
       this.ensureInstallAndRuntimePaths();
 
       console.log('Ensuring Sqlite...');
-      await this.ensureSqlite();
+      const sqlitePath: string = await this.ensureSqlite();
 
       console.log('Ensuring Git...');
-      await this.ensureGit();
+      const gitPath: string = await this.ensureGit();
 
       console.log('Ensuring Backend runs...');
-      const serverPort: number = await this.ensureBackendRuns();
+      const serverPort: number = await this.ensureBackendRuns({ gitPath, sqlitePath });
 
       console.log('Ensuring Base Tables...');
       await this.ensureBaseTables(serverPort);
 
       console.log('Ensuring user entry...');
-      await this.ensureUserEntry();
+      const user = await this.ensureUserEntry(serverPort);
 
       console.log('Beginning User-level initialization...');
+      console.log('Ensuring Workspaces...');
+      const workspace = await this.ensureWorkspace(serverPort, user.id);
+      console.log(`Workspace ready: ${workspace.name} (${workspace.id})`);
+
+      console.log('Ensuring Git Initialized in Workspace...');
+      const workspacePath = path.join(this.userPath, 'workspace', workspace.name);
+      await this.ensureGitInitialized(gitPath, workspacePath);
+      console.log('Startup completed successfully!');
+
+      return {
+        user,
+        workspace: {
+          id: workspace.id,
+          name: workspace.name,
+          path: workspacePath
+        },
+        serverPort
+      };
     } catch (error) {
       console.error('Failed to do the startup:', error);
       throw error;
@@ -132,11 +155,35 @@ export class Startup {
       await extract(archivePath, { dir: stagingDir });
       console.log('SQLite extracted to staging successfully');
       console.log('Moving SQLite from staging to:', sqliteDir);
-      if (isWindows) {
-        fs.renameSync(path.join(stagingDir, 'sqlite3.exe'), sqlitePath);
-      } else {
-        fs.renameSync(path.join(stagingDir, 'sqlite3'), sqlitePath);
+
+      if (!fs.existsSync(sqliteDir)) {
+        fs.mkdirSync(sqliteDir, { recursive: true });
       }
+
+      const binaryName = isWindows ? 'sqlite3.exe' : 'sqlite3';
+      let foundBinaryPath: string | null = null;
+
+      // Check root of staging or inside any nested folder (e.g. sqlite-tools-linux-x64-3500400/)
+      if (fs.existsSync(path.join(stagingDir, binaryName))) {
+        foundBinaryPath = path.join(stagingDir, binaryName);
+      } else {
+        const entries = fs.readdirSync(stagingDir, { withFileTypes: true });
+        for (const entry of entries) {
+          if (entry.isDirectory()) {
+            const nestedPath = path.join(stagingDir, entry.name, binaryName);
+            if (fs.existsSync(nestedPath)) {
+              foundBinaryPath = nestedPath;
+              break;
+            }
+          }
+        }
+      }
+
+      if (!foundBinaryPath) {
+        throw new Error(`Could not find ${binaryName} inside extracted SQLite archive.`);
+      }
+
+      fs.copyFileSync(foundBinaryPath, sqlitePath);
       console.log('SQLite moved successfully');
     } catch (error) {
       console.error('SQLite download/extraction failed:', error);
@@ -279,10 +326,11 @@ export class Startup {
     return gitPath;
   }
 
-  private async ensureBackendRuns() {
+  private async ensureBackendRuns(paths: { gitPath: string; sqlitePath: string }) {
+    const { default: getPort } = await import('get-port');
     const serverPort = await getPort();
 
-    const backend: ChildProcess = this.runServer(serverPort);
+    const backend: ChildProcess = this.runServer(serverPort, paths);
     const retries = 10;
     const waitTill = 500;
 
@@ -304,18 +352,25 @@ export class Startup {
     backend.kill();
     throw new Error('Backend not responding. Check backend logs.');
   }
-  private runServer(serverPort: number): ChildProcess {
+  private runServer(serverPort: number, paths: { gitPath: string; sqlitePath: string }): ChildProcess {
     console.log('Is Packaged:', this.isPackaged);
     let backend: ChildProcess;
 
+    const serverEnv = {
+      ...process.env,
+      PORT: String(serverPort),
+      USER_RENAISSANCE_DATA_PATH: path.join(this.userPath, 'data'),
+      USER_RENAISSANCE_TMP_WS_DIR_PATH: path.join(this.userPath, 'workspace'),
+      USER_RENAISSANCE_PROFILE_PATH: path.join(this.userPath, 'user.json'),
+      RENAISSANCE_INSTALL_PATH: this.installPath,
+      RENAISSANCE_RUNTIME_PATH: this.runtimePath,
+      RENAISSANCE_GIT_PATH: paths.gitPath,
+      RENAISSANCE_SQLITE_PATH: paths.sqlitePath
+    };
+
     if (!this.isPackaged) {
       backend = spawn('pnpm', ['--filter', '@renaissance/server', 'dev'], {
-        env: {
-          ...process.env,
-          PORT: String(serverPort),
-          RENAISSANCE_INSTALL_PATH: this.installPath,
-          RENAISSANCE_RUNTIME_PATH: this.runtimePath
-        },
+        env: serverEnv,
         stdio: 'inherit'
       });
     } else {
@@ -325,21 +380,13 @@ export class Startup {
         console.error(`Server bundle not found at: ${bundleJs}`);
         console.error('Falling back to development mode');
         backend = spawn('pnpm', ['--filter', '@renaissance/server', 'dev'], {
-          env: {
-            ...process.env,
-            PORT: String(serverPort),
-            RENAISSANCE_INSTALL_PATH: this.installPath,
-            RENAISSANCE_RUNTIME_PATH: this.runtimePath
-          },
+          env: serverEnv,
           stdio: 'inherit'
         });
       } else {
         backend = spawn(process.execPath, ['--no-warnings', bundleJs], {
           env: {
-            ...process.env,
-            PORT: String(serverPort),
-            RENAISSANCE_INSTALL_PATH: this.installPath,
-            RENAISSANCE_RUNTIME_PATH: this.runtimePath,
+            ...serverEnv,
             ELECTRON_RUN_AS_NODE: '1'
           },
           stdio: 'inherit'
@@ -366,20 +413,119 @@ export class Startup {
     }
   }
 
-  private async ensureUserEntry(serverPort: number) {
-    try {
-      const response = await fetch(`http://127.0.0.1:${serverPort}/migrate`, {
-        method: 'POST',
-        signal: AbortSignal.timeout(1000)
-      });
+  private async ensureUserEntry(serverPort: number): Promise<{ id: string; name: string }> {
+    const res = await fetch(`http://127.0.0.1:${serverPort}/api/v1/user/all`);
+    const { data: users } = await res.json();
 
-      if (response.ok) {
-        console.log('Migrations ran successfully!');
-        return;
-      }
-    } catch (error) {
-      console.error('Failed to run migrations:', error);
-      throw error;
+    if (!users || users.length == 0) {
+      const createRes = await fetch(`http://127.0.0.1:${serverPort}/api/v1/user`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Guest', is_guest: true })
+      });
+      const newUser = await createRes.json();
+      return { id: newUser.data.id, name: newUser.data.displayName || newUser.data.name || 'Guest' };
     }
+
+    if (users.length === 1) {
+      return { id: users[0].id, name: users[0].displayName || users[0].name || users[0].username || 'User' };
+    }
+
+    const selectedUserId = await this.promptRenderer<string>(
+      'onboarding:select-user',
+      users,
+      'onboarding:user-selected'
+    );
+    const matchedUser = users.find((u: any) => u.id === selectedUserId);
+    return {
+      id: selectedUserId,
+      name: matchedUser?.displayName || matchedUser?.name || matchedUser?.username || 'User'
+    };
+  }
+
+  private async ensureWorkspace(serverPort: number, userId: string): Promise<{ id: string; name: string }> {
+    const reconcileRes = await fetch(`http://127.0.0.1:${serverPort}/api/v1/workspaces/reconcile?user_id=${userId}`);
+    const reconcileBody = await reconcileRes.json();
+    const workspaces = reconcileBody.data?.workspaces || [];
+
+    const validWorkspaces = workspaces.filter(
+      (w: { status: string; id: string | null; name: string }) => (w.status === 'verified' || w.status === 'recreated') && w.id
+    );
+    if (validWorkspaces.length === 0) {
+      const createRes = await fetch(`http://127.0.0.1:${serverPort}/api/v1/workspaces`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Personal' })
+      });
+      const newWorkspace = await createRes.json();
+      return { id: newWorkspace.data.id, name: newWorkspace.data.name };
+    }
+    if (validWorkspaces.length === 1) {
+      return { id: validWorkspaces[0].id, name: validWorkspaces[0].name };
+    }
+    const selectedWorkspace = await this.promptRenderer<{ id: string; name: string }>(
+      'onboarding:select-workspace',
+      validWorkspaces,
+      'onboarding:workspace-selected'
+    );
+    return selectedWorkspace;
+  }
+
+  private async ensureGitInitialized(gitPath: string, workspacePath: string): Promise<void> {
+    const execAsync = promisify(execFile);
+    let isGitRepo = false;
+    try {
+      const { stdout } = await execAsync(gitPath, ['-C', workspacePath, 'rev-parse', '--show-toplevel'], {
+        timeout: 5000
+      });
+      const gitRoot = path.resolve(stdout.trim());
+      const expectedPath = path.resolve(workspacePath);
+
+      if (gitRoot === expectedPath) {
+        console.log(`Workspace is already a valid git repository: ${gitRoot}`);
+        isGitRepo = true;
+      } else {
+        console.warn(`Git root mismatch. Expected: ${expectedPath}, found: ${gitRoot}`);
+      }
+    } catch {
+      isGitRepo = false;
+    }
+    if (!isGitRepo) {
+      console.log(`Initializing git repository in ${workspacePath}...`);
+      await execAsync(gitPath, ['init', workspacePath], { timeout: 10000 });
+      try {
+        const { stdout } = await execAsync(gitPath, ['-C', workspacePath, 'rev-parse', '--show-toplevel'], {
+          timeout: 5000
+        });
+        const gitRoot = path.resolve(stdout.trim());
+        const expectedPath = path.resolve(workspacePath);
+
+        if (gitRoot !== expectedPath) {
+          throw new Error(
+            `Git initialization verification failed. Expected root ${expectedPath}, but got ${gitRoot}`
+          );
+        }
+        console.log(`Git repository successfully initialized and verified at: ${gitRoot}`);
+      } catch (error) {
+        console.error('Failed to verify git repository initialization:', error);
+        throw error;
+      }
+    }
+  }
+
+  // This Helper helps us to communicate with render via IPC
+  private async promptRenderer<TResponse>(channel: string, payload: unknown, responseChannel: string): Promise<TResponse> {
+    if (this.mainWindow.webContents.isLoading()) {
+      await new Promise<void>((resolve) => {
+        this.mainWindow.webContents.once('did-finish-load', () => resolve());
+      });
+    }
+
+    return new Promise((resolve) => {
+      ipcMain.once(responseChannel, (_event, response: TResponse) => {
+        resolve(response);
+      });
+      this.mainWindow.webContents.send(channel, payload);
+    });
   }
 }

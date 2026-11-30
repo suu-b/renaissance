@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "pnpm --parallel --filter @renaissance/client --filter @renaissance/server --filter @renaissance/remote-service dev",
     "build": "pnpm -r build",
-    "check": "pnpm -r exec tsc --noEmit"
+    "check": "pnpm -r exec tsc --noEmit",
+    "seed": "tsx scripts/seed-test-data.ts"
   },
   "packageManager": "pnpm@10.12.1",
   "type": "module"

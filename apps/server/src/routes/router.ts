@@ -1,11 +1,16 @@
 import { FastifyInstance } from "fastify";
 
-import { healthRoute } from "./health.js";
-import { userRouter } from "./user/router.js";
-import { globalRouter } from "./global/router.js";
+import { userRouter } from "./user/user-router.js";
+import { workspaceRouter } from "./workspaces/workspace-router.js";
+import { projectRouter } from "./projects/project-router.js";
+import { branchRouter } from "./branches/branch-router.js";
+import { chapterRouter } from "./chapters/chapter-router.js";
 
 export async function router(app: FastifyInstance) {
-    await app.register(healthRoute, { prefix: "/health" });
     await app.register(userRouter, { prefix: "/user" });
-    await app.register(globalRouter, { prefix: "/global" });
+    await app.register(userRouter, { prefix: "/users" });
+    await app.register(workspaceRouter, { prefix: "/workspaces" });
+    await app.register(projectRouter, { prefix: "/projects" });
+    await app.register(branchRouter, { prefix: "/branches" });
+    await app.register(chapterRouter, { prefix: "/chapters" });
 }
