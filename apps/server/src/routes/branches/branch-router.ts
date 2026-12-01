@@ -7,13 +7,13 @@ import {
   sendSuccess,
   sendError,
   Errors,
+  CreateBranchRequestSchema,
+  GetBranchDiffRequestSchema,
+  MergeBranchRequestSchema,
 } from "@renaissance/shared";
 import {
   ListBranchesQuerySchema,
   BranchParamsSchema,
-  CreateBranchBodySchema,
-  DiffBranchesBodySchema,
-  MergeBranchesBodySchema,
 } from "./types.js";
 
 export async function branchRouter(app: FastifyInstance) {
@@ -32,7 +32,8 @@ export async function branchRouter(app: FastifyInstance) {
     async (request, reply) => {
       try {
         const { projectId } = request.query;
-        const branches = app.indexService.getBranchesByProjectId(projectId);
+        const branches =
+          app.indexingService.branchesIndex.getBranchesByProjectId(projectId);
         return reply.status(200).send(sendSuccess(branches));
       } catch (error) {
         app.log.error(error, "Failed to get branches");
@@ -46,7 +47,7 @@ export async function branchRouter(app: FastifyInstance) {
     "/",
     {
       schema: {
-        body: CreateBranchBodySchema,
+        body: CreateBranchRequestSchema,
         response: CARResponses,
         tags: ["Branches"],
       },
@@ -56,12 +57,12 @@ export async function branchRouter(app: FastifyInstance) {
         const { projectId, name, fromBranch } = request.body;
         const effectiveName = name.trim();
 
-        const existingBranches =
-          app.indexService.getBranchesByProjectId(projectId);
-        const branchExists = existingBranches.some(
-          (b) => b.branchName === effectiveName,
-        );
-        if (branchExists) {
+        const existingBranch =
+          app.indexingService.branchesIndex.getBranchByName(
+            projectId,
+            effectiveName,
+          );
+        if (existingBranch) {
           return reply
             .status(400)
             .send(sendError(Errors.BRANCH_ALREADY_EXISTS));
@@ -79,12 +80,11 @@ export async function branchRouter(app: FastifyInstance) {
 
         await app.vandcService.createBranch(effectiveName, projectPath);
 
-        const branchId = app.indexService.createBranch({
+        const branch = app.indexingService.branchesIndex.createBranch({
           projectId,
           name: effectiveName,
         });
 
-        const branch = app.indexService.getBranchById(branchId);
         return reply.status(201).send(sendSuccess(branch));
       } catch (error) {
         app.log.error(error, "Failed to create branch");
@@ -106,32 +106,29 @@ export async function branchRouter(app: FastifyInstance) {
     async (request, reply) => {
       try {
         const { id } = request.params;
-        const branch = app.indexService.getBranchById(id);
-        if (!branch) {
+        const found =
+          app.indexingService.branchesIndex.getBranchWithProjectId(id);
+        if (!found) {
           return reply.status(404).send(sendError(Errors.BRANCH_NOT_FOUND));
         }
 
-        const project = app.indexService.getProjectById(branch.projectId);
+        const { branch, projectId } = found;
+        const project =
+          app.indexingService.projectsIndex.getProjectById(projectId);
         if (project && project.defaultBranch === id) {
           return reply
             .status(400)
             .send(sendError(Errors.CANNOT_DELETE_DEFAULT_BRANCH));
         }
 
-        const projectPath = path.join(
-          app.config.WORKSPACE_PATH,
-          branch.projectId,
-        );
+        const projectPath = path.join(app.config.WORKSPACE_PATH, projectId);
         try {
-          await app.vandcService.deleteBranch(branch.branchName, projectPath);
+          await app.vandcService.deleteBranch(branch.name, projectPath);
         } catch (err) {
-          app.log.warn(
-            err,
-            `Git branch deletion failed for ${branch.branchName}`,
-          );
+          app.log.warn(err, `Git branch deletion failed for ${branch.name}`);
         }
 
-        app.indexService.deleteBranch(id);
+        app.indexingService.branchesIndex.deleteBranchById(id);
         return reply.status(200).send(sendSuccess({ id, deleted: true }));
       } catch (error) {
         app.log.error(error, "Failed to delete branch");
@@ -145,7 +142,7 @@ export async function branchRouter(app: FastifyInstance) {
     "/diff",
     {
       schema: {
-        body: DiffBranchesBodySchema,
+        body: GetBranchDiffRequestSchema,
         response: CARResponses,
         tags: ["Branches"],
       },
@@ -185,7 +182,7 @@ export async function branchRouter(app: FastifyInstance) {
     "/merge",
     {
       schema: {
-        body: MergeBranchesBodySchema,
+        body: MergeBranchRequestSchema,
         response: CARResponses,
         tags: ["Branches"],
       },

@@ -22,3 +22,4 @@ Here are all the journals:
 - [Nov 27, 2026](./nov-27-2026.md)
 - [Nov 28, 2026](./nov-28-2026.md)
 - [Nov 30, 2026](./nov-30-2026.md)
+- [Dec 01, 2026](./dec-01-2026.md)

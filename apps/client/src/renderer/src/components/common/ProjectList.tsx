@@ -171,8 +171,8 @@ export default function ProjectList({
                   size={size}
                   title={project.name}
                   subtitle={project.description || 'No description'}
-                  lastUpdatedBy={project.owner.displayName}
-                  lastUpdatedAt={project.updatedAt.toLocaleDateString()}
+                  lastUpdatedBy={project.user?.displayName || ''}
+                  lastUpdatedAt={new Date(project.updatedAt).toLocaleDateString()}
                   button={
                     <div className="flex gap-2">
                       <Button

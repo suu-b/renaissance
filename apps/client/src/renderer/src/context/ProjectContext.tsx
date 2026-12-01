@@ -9,23 +9,18 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import {
-  ProjectSchema,
+  type BranchObject,
   type ChapterObject,
   type ProjectObject,
-  GitCommit
+  type GitCommit
 } from '@renaissance/shared';
-import { config } from '@renderer/config';
-
-type Branch = {
-  id: string;
-  branchName: string;
-};
+import { branchesClient, chaptersClient, projectsClient } from '@renderer/api';
 
 type ProjectContextValue = {
   project: ProjectObject | null;
   chapters: ChapterObject[];
   history: GitCommit[];
-  branches: Branch[];
+  branches: BranchObject[];
   currentBranch: string | null;
 
   projectLoading: boolean;
@@ -71,7 +66,7 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
   const [project, setProject] = useState<ProjectObject | null>(null);
   const [chapters, setChapters] = useState<ChapterObject[]>([]);
   const [history, setHistory] = useState<GitCommit[]>([]);
-  const [branches, setBranches] = useState<Branch[]>([]);
+  const [branches, setBranches] = useState<BranchObject[]>([]);
   const [currentBranch, setCurrentBranch] = useState<string | null>(null);
 
   const [projectLoading, setProjectLoading] = useState(false);
@@ -90,42 +85,20 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
   currentBranchRef.current = currentBranch;
 
   /*
-   * Fetch chapters for an explicitly requested branch or current branch.
+   * Fetch chapters for the current project.
    */
   const fetchChapters = useCallback(
-    async (branchId?: string) => {
-      if (!projectId || !config.serverUrl) return;
+    async (_branchId?: string) => {
+      if (!projectId) return;
 
-      const targetBranchId = branchId || currentBranchRef.current;
       setChaptersLoading(true);
       setChaptersError(null);
 
       try {
-        const response = await fetch(`${config.serverUrl}/api/v1/user/data/chapter/search`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            project: projectId,
-            limit: 100,
-            offset: 0,
-            branch: targetBranchId
-          })
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-          throw new Error(
-            result.error?.message || result.error || `Failed to fetch chapters: ${response.status}`
-          );
-        }
-
-        setChapters(result.data?.chapters || result.chapters || []);
+        const chapterList = await chaptersClient.list(projectId);
+        setChapters(chapterList);
       } catch (err) {
         console.error('Failed to fetch chapters:', err);
-
         setChaptersError(err instanceof Error ? err.message : 'Failed to load chapters');
       } finally {
         setChaptersLoading(false);
@@ -139,37 +112,20 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
    */
   const fetchHistory = useCallback(
     async (branchId?: string) => {
-      if (!projectId || !config.serverUrl) return;
+      if (!projectId) return;
 
-      const targetBranchId = branchId || currentBranchRef.current;
+      const targetBranchId = branchId || currentBranchRef.current || undefined;
       setHistoryLoading(true);
       setHistoryError(null);
 
       try {
-        const response = await fetch(`${config.serverUrl}/api/v1/user/data/project/history`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            projectId,
-            limit: 30,
-            branchId: targetBranchId
-          })
+        const commits = await projectsClient.getHistory(projectId, {
+          limit: 30,
+          branchId: targetBranchId
         });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-          throw new Error(
-            result.error?.message || result.error || `Failed to fetch history: ${response.status}`
-          );
-        }
-
-        setHistory(result.data?.history || result.history || []);
+        setHistory(commits);
       } catch (err) {
         console.error('Failed to fetch history:', err);
-
         setHistoryError(err instanceof Error ? err.message : 'Failed to load history');
       } finally {
         setHistoryLoading(false);
@@ -179,53 +135,16 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
   );
 
   const fetchProject = useCallback(async () => {
-    if (!projectId || !config.serverUrl) return;
+    if (!projectId) return;
 
     setProjectLoading(true);
     setProjectError(null);
 
     try {
-      const response = await fetch(`${config.serverUrl}/api/v1/user/data/project/search/mine`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          filters: [
-            {
-              field: 'id',
-              operator: 'eq',
-              value: projectId
-            }
-          ],
-          limit: 1
-        })
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          result.error?.message || result.error || `Failed to fetch project: ${response.status}`
-        );
-      }
-
-      const projects = result.data?.projects || result.projects || [];
-
-      if (!projects.length) {
-        throw new Error('Project not found');
-      }
-
-      const projectData = ProjectSchema.parse(projects[0]);
-
+      const projectData = await projectsClient.getById(projectId);
       setProject(projectData);
 
-      const defaultBranch =
-        (
-          projectData as ProjectObject & {
-            defaultBranch?: string;
-          }
-        ).defaultBranch ?? null;
+      const defaultBranch = projectData.defaultBranch ?? null;
 
       // Set default branch on initial load if no branch is currently active
       const activeBranch = currentBranchRef.current || defaultBranch;
@@ -236,12 +155,11 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
       if (activeBranch) {
         await Promise.all([fetchChapters(activeBranch), fetchHistory(activeBranch)]);
       } else {
-        setChapters([]);
+        await fetchChapters();
         setHistory([]);
       }
     } catch (err) {
       console.error('Failed to fetch project:', err);
-
       setProjectError(err instanceof Error ? err.message : 'Failed to load project');
     } finally {
       setProjectLoading(false);
@@ -249,34 +167,16 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
   }, [projectId, fetchChapters, fetchHistory]);
 
   const fetchBranches = useCallback(async () => {
-    if (!projectId || !config.serverUrl) return;
+    if (!projectId) return;
 
     setBranchesLoading(true);
     setBranchesError(null);
 
     try {
-      const response = await fetch(`${config.serverUrl}/api/v1/user/data/project/branches`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          projectId
-        })
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          result.error?.message || result.error || `Failed to fetch branches: ${response.status}`
-        );
-      }
-
-      setBranches(result.data?.branches || result.branches || []);
+      const branchList = await branchesClient.list(projectId);
+      setBranches(branchList);
     } catch (err) {
       console.error('Failed to fetch branches:', err);
-
       setBranchesError(err instanceof Error ? err.message : 'Failed to load branches');
     } finally {
       setBranchesLoading(false);
@@ -326,7 +226,6 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
   const getPreviousChapter = useCallback(
     (chapterId: string) => {
       const index = chapters.findIndex((chapter) => chapter.id === chapterId);
-
       return index > 0 ? chapters[index - 1] : null;
     },
     [chapters]
@@ -335,7 +234,6 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
   const getNextChapter = useCallback(
     (chapterId: string) => {
       const index = chapters.findIndex((chapter) => chapter.id === chapterId);
-
       return index >= 0 && index < chapters.length - 1 ? chapters[index + 1] : null;
     },
     [chapters]
@@ -343,26 +241,8 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
 
   const deleteChapter = useCallback(
     async (chapterId: string) => {
-      if (!config.serverUrl) return;
-
       try {
-        const response = await fetch(`${config.serverUrl}/api/v1/user/data/chapter/delete`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            id: chapterId
-          })
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-          throw new Error(
-            result.error?.message || result.error || `Failed to delete chapter: ${response.status}`
-          );
-        }
+        await chaptersClient.delete(chapterId);
 
         await Promise.all([
           refreshChapters(currentBranchRef.current ?? undefined),
@@ -378,28 +258,8 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
 
   const bulkDeleteChapters = useCallback(
     async (chapterIds: string[]) => {
-      if (!config.serverUrl) return;
-
       try {
-        const response = await fetch(`${config.serverUrl}/api/v1/user/data/chapter/bulk-delete`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            ids: chapterIds
-          })
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-          throw new Error(
-            result.error?.message ||
-              result.error ||
-              `Failed to bulk delete chapters: ${response.status}`
-          );
-        }
+        await chaptersClient.bulkDelete(chapterIds);
 
         await Promise.all([
           refreshChapters(currentBranchRef.current ?? undefined),
@@ -414,26 +274,8 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
   );
 
   const deleteProject = useCallback(async (projectIdToDelete: string) => {
-    if (!config.serverUrl) return;
-
     try {
-      const response = await fetch(`${config.serverUrl}/api/v1/user/data/project/delete`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          id: projectIdToDelete
-        })
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          result.error?.message || result.error || `Failed to delete project: ${response.status}`
-        );
-      }
+      await projectsClient.delete(projectIdToDelete);
     } catch (err) {
       console.error('Failed to delete project:', err);
       throw err;
@@ -442,37 +284,12 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
 
   const deleteBranch = useCallback(
     async (branchId: string) => {
-      if (!config.serverUrl) return;
-
       try {
-        const response = await fetch(`${config.serverUrl}/api/v1/user/data/project/branch/delete`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            branchId
-          })
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-          throw new Error(
-            result.error?.message || result.error || `Failed to delete branch: ${response.status}`
-          );
-        }
-
+        await branchesClient.delete(branchId);
         await refreshBranches();
 
         if (currentBranchRef.current === branchId && project) {
-          const defaultBranch =
-            (
-              project as ProjectObject & {
-                defaultBranch?: string;
-              }
-            ).defaultBranch ?? null;
-
+          const defaultBranch = project.defaultBranch ?? null;
           setCurrentBranch(defaultBranch);
 
           if (defaultBranch) {
@@ -492,7 +309,7 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
 
   const switchBranch = useCallback(
     async (branchId: string) => {
-      if (!projectId || !config.serverUrl) return;
+      if (!projectId) return;
 
       setCurrentBranch(branchId);
       await Promise.all([fetchChapters(branchId), fetchHistory(branchId)]);
@@ -502,35 +319,15 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
 
   const createBranch = useCallback(
     async (branchName: string) => {
-      if (!projectId || !config.serverUrl) return;
+      if (!projectId) return;
 
       try {
-        const response = await fetch(`${config.serverUrl}/api/v1/user/data/project/branch/new`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            projectId,
-            branchName
-          })
+        const newBranch = await branchesClient.create({
+          projectId,
+          name: branchName
         });
 
-        const result = await response.json();
-
-        if (!response.ok) {
-          throw new Error(
-            result.error?.message || result.error || `Failed to create branch: ${response.status}`
-          );
-        }
-
-        const newBranchId = result.data?.id || result.id;
-
-        if (!newBranchId) {
-          throw new Error('Branch was created but no branch ID was returned');
-        }
-
-        await switchBranch(newBranchId);
+        await switchBranch(newBranch.id);
         await refreshBranches();
       } catch (err) {
         console.error('Failed to create branch:', err);

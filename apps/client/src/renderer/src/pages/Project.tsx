@@ -50,7 +50,6 @@ export default function Project() {
   const [showEditModal, setShowEditModal] = useState(false);
   const [editName, setEditName] = useState('');
   const [editDescription, setEditDescription] = useState('');
-  const [editIsPrivate, setEditIsPrivate] = useState(false);
   const [updating, setUpdating] = useState(false);
   const [showNewBranchModal, setShowNewBranchModal] = useState(false);
   const [newBranchName, setNewBranchName] = useState('');
@@ -139,7 +138,6 @@ export default function Project() {
     if (!project) return;
     setEditName(project.name);
     setEditDescription(project.description);
-    setEditIsPrivate(project.isPrivate);
     setShowEditModal(true);
   };
 
@@ -152,8 +150,7 @@ export default function Project() {
     try {
       await projectsClient.update(project.id, {
         name: editName,
-        description: editDescription,
-        isPrivate: editIsPrivate
+        description: editDescription
       });
 
       setShowEditModal(false);
@@ -173,7 +170,6 @@ export default function Project() {
     setShowEditModal(false);
     setEditName('');
     setEditDescription('');
-    setEditIsPrivate(false);
   };
 
   const handleCreateBranch = async () => {
@@ -200,7 +196,7 @@ export default function Project() {
   };
 
   const handleBranchSelect = async (branchName: string) => {
-    const selectedBranch = allBranches.find((branch) => branch.branchName === branchName);
+    const selectedBranch = allBranches.find((branch) => branch.name === branchName);
     if (!selectedBranch || selectedBranch.id === currentBranch) return;
 
     try {
@@ -241,8 +237,8 @@ export default function Project() {
 
           <div className="flex gap-3 justify-center items-center shrink-0">
             <SearchableDropdown
-              options={allBranches.map((branch) => branch.branchName)}
-              value={allBranches.find((branch) => branch.id === currentBranch)?.branchName}
+              options={allBranches.map((branch) => branch.name)}
+              value={allBranches.find((branch) => branch.id === currentBranch)?.name}
               defaultIndex={allBranches.findIndex((branch) => branch.id === currentBranch)}
               onSelect={handleBranchSelect}
               variant="default"
@@ -305,7 +301,7 @@ export default function Project() {
             <Typography variant="muted" className="text-muted-foreground">
               Owner:{' '}
               <span className="text-foreground font-semibold">
-                {project?.owner.displayName || 'Unknown'}
+                {project?.user.displayName || 'Unknown'}
               </span>
             </Typography>
 
@@ -320,20 +316,6 @@ export default function Project() {
               Last Updated:{' '}
               <span className="text-foreground font-semibold">
                 {project?.updatedAt ? new Date(project.updatedAt).toLocaleDateString() : 'Unknown'}
-              </span>
-            </Typography>
-
-            <Typography variant="muted" className="text-muted-foreground">
-              Status:{' '}
-              <span className="text-foreground font-semibold">
-                {project?.isPrivate ? 'Private' : 'Public'}
-              </span>
-            </Typography>
-
-            <Typography variant="muted" className="text-muted-foreground">
-              Contributors:{' '}
-              <span className="text-foreground font-semibold">
-                {project?.contributors?.length || 0}
               </span>
             </Typography>
 
@@ -437,20 +419,6 @@ export default function Project() {
             />
           </div>
 
-          <div className="flex items-center gap-3 rounded-lg border p-3">
-            <input
-              type="checkbox"
-              id="isPrivate"
-              checked={editIsPrivate}
-              onChange={(e) => setEditIsPrivate(e.target.checked)}
-              className="h-4 w-4 shrink-0 cursor-pointer"
-            />
-
-            <label htmlFor="isPrivate" className="cursor-pointer text-sm font-medium">
-              Private Project
-            </label>
-          </div>
-
           {updating && (
             <div className="rounded-md bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
               Updating project...
@@ -463,13 +431,10 @@ export default function Project() {
         isOpen={showMergeWizard}
         projectId={project?.id || undefined}
         branchName={
-          allBranches.find((branch) => branch.id === currentBranch)?.branchName || 'feature-branch'
+          allBranches.find((branch) => branch.id === currentBranch)?.name || 'feature-branch'
         }
-        currentBranchId={currentBranch ?? undefined}
-        mainBranchId={project?.defaultBranch ?? undefined}
         mainBranchName={
-          allBranches.find((branch) => branch.id === project?.defaultBranch)?.branchName ??
-          undefined
+          allBranches.find((branch) => branch.id === project?.defaultBranch)?.name ?? undefined
         }
         onClose={() => setShowMergeWizard(false)}
       />

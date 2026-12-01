@@ -6,8 +6,7 @@ async function initializeServerUrl() {
   serverUrl = port ? `http://127.0.0.1:${port}` : null;
 }
 
-// Initialize the server URL
-initializeServerUrl();
+await initializeServerUrl();
 export const config = {
   GET_RENAISSANCE_URL: getRenaissanceBaseURL,
   GET_RENAISSANCE_JOIN_URL: `${getRenaissanceBaseURL}/join`,

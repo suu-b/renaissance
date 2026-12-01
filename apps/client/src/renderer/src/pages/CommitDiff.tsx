@@ -3,7 +3,6 @@ import { useParams } from 'react-router-dom';
 import Page from '@renderer/components/layout/Page';
 import BackLink from '@renderer/components/ui/BackLink';
 import Typography from '@renderer/components/ui/Typography';
-import { useProject } from '@renderer/context/ProjectContext';
 import { chaptersClient } from '@renderer/api';
 
 type CommitDiffData = {
@@ -17,8 +16,6 @@ export default function CommitDiff() {
     projectId: string;
     hash: string;
   }>();
-
-  const { project } = useProject();
 
   const [diffData, setDiffData] = useState<CommitDiffData | null>(null);
   const [loading, setLoading] = useState(true);

@@ -15,6 +15,7 @@ import {
 } from "@renaissance/shared";
 
 import { DataService } from "../../services/dataService.js";
+import { resolveCurrentUser } from "../../utils/resolveCurrentUser.js";
 import {
   ProjectParamsSchema,
   ListProjectsQuerySchema,
@@ -26,12 +27,13 @@ export async function projectRouter(app: FastifyInstance) {
 
   const resolveWorkspaceId = (workspaceId?: string): string => {
     if (workspaceId) return workspaceId;
-    const existing = app.indexService.getAllWorkspaces();
+    const existing = app.indexingService.workspacesIndex.getAllWorkspaces();
     if (existing.length > 0) return existing[0].id;
-    return app.indexService.createWorkspace({
-      userId: "default-user",
+    const user = resolveCurrentUser(app);
+    return app.indexingService.workspacesIndex.createWorkspace({
+      userId: user.id,
       name: "Default Workspace",
-    });
+    }).id;
   };
 
   // GET /api/v1/projects
@@ -47,7 +49,9 @@ export async function projectRouter(app: FastifyInstance) {
     async (request, reply) => {
       try {
         const { workspaceId, limit, offset } = request.query;
-        const projects = app.indexService.getAllProjects({ workspaceId });
+        const projects = workspaceId
+          ? app.indexingService.projectsIndex.getProjectsByWorkspace(workspaceId)
+          : app.indexingService.projectsIndex.getAllProjects();
         const result = DataService.processSearch(projects, { limit, offset });
 
         return reply.status(200).send(
@@ -79,7 +83,9 @@ export async function projectRouter(app: FastifyInstance) {
       try {
         const { workspaceId, limit, offset, sort, filters, fields } =
           request.body;
-        const projects = app.indexService.getAllProjects({ workspaceId });
+        const projects = workspaceId
+          ? app.indexingService.projectsIndex.getProjectsByWorkspace(workspaceId)
+          : app.indexingService.projectsIndex.getAllProjects();
         const result = DataService.processSearch(projects, {
           limit,
           offset,
@@ -137,7 +143,7 @@ export async function projectRouter(app: FastifyInstance) {
         );
 
         // 4. Create SQLite project record
-        const projectId = app.indexService.createProject({
+        const project = app.indexingService.projectsIndex.createProject({
           id,
           workspaceId: targetWorkspaceId,
           name,
@@ -146,8 +152,8 @@ export async function projectRouter(app: FastifyInstance) {
         });
 
         // 5. Create default "main" branch in DB & Git
-        const branchId = app.indexService.createBranch({
-          projectId,
+        const branch = app.indexingService.branchesIndex.createBranch({
+          projectId: project.id,
           name: "main",
         });
 
@@ -162,10 +168,12 @@ export async function projectRouter(app: FastifyInstance) {
         }
 
         // 6. Update project default branch reference
-        app.indexService.updateProjectDefaultBranch(projectId, branchId);
+        const updatedProject =
+          app.indexingService.projectsIndex.updateProjectById(project.id, {
+            defaultBranch: branch.id,
+          });
 
-        const project = app.indexService.getProjectById(projectId);
-        return reply.status(201).send(sendSuccess(project));
+        return reply.status(201).send(sendSuccess(updatedProject ?? project));
       } catch (error) {
         app.log.error(error, "Failed to create project");
         return reply.status(500).send(sendError(Errors.PROJECT_CREATE_FAILED));
@@ -186,7 +194,7 @@ export async function projectRouter(app: FastifyInstance) {
     async (request, reply) => {
       try {
         const { id } = request.params;
-        const project = app.indexService.getProjectById(id);
+        const project = app.indexingService.projectsIndex.getProjectById(id);
         if (!project) {
           return reply.status(404).send(sendError(Errors.PROJECT_NOT_FOUND));
         }
@@ -214,13 +222,19 @@ export async function projectRouter(app: FastifyInstance) {
         const { id } = request.params;
         const { name, description } = request.body;
 
-        const existing = app.indexService.getProjectById(id);
+        const existing = app.indexingService.projectsIndex.getProjectById(id);
         if (!existing) {
           return reply.status(404).send(sendError(Errors.PROJECT_NOT_FOUND));
         }
 
-        app.indexService.updateProject(id, { name, description });
-        const updated = app.indexService.getProjectById(id);
+        if (name === undefined && description === undefined) {
+          return reply.status(200).send(sendSuccess(existing));
+        }
+
+        const updated = app.indexingService.projectsIndex.updateProjectById(id, {
+          name,
+          description,
+        });
         return reply.status(200).send(sendSuccess(updated));
       } catch (error) {
         app.log.error(error, "Failed to update project");
@@ -242,7 +256,7 @@ export async function projectRouter(app: FastifyInstance) {
     async (request, reply) => {
       try {
         const { id } = request.params;
-        const existing = app.indexService.getProjectById(id);
+        const existing = app.indexingService.projectsIndex.getProjectById(id);
         if (!existing) {
           return reply.status(404).send(sendError(Errors.PROJECT_NOT_FOUND));
         }
@@ -254,7 +268,7 @@ export async function projectRouter(app: FastifyInstance) {
           app.log.warn(err, `Failed to delete directory ${projectPath}`);
         }
 
-        app.indexService.deleteProject(id);
+        app.indexingService.projectsIndex.deleteProjectById(id);
         return reply.status(200).send(sendSuccess({ id, deleted: true }));
       } catch (error) {
         app.log.error(error, "Failed to delete project");
@@ -282,8 +296,8 @@ export async function projectRouter(app: FastifyInstance) {
 
         let targetBranchName = branch;
         if (!targetBranchName && branchId) {
-          const b = app.indexService.getBranchById(branchId);
-          if (b) targetBranchName = b.branchName;
+          const b = app.indexingService.branchesIndex.getBranchById(branchId);
+          if (b) targetBranchName = b.name;
         }
 
         if (targetBranchName) {

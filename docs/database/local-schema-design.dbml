@@ -23,6 +23,8 @@ Table projects {
   description text
   created_at timestamp [not null]
   updated_at timestamp [not null]
+
+  default_branch text
 }
 
 Table branches {

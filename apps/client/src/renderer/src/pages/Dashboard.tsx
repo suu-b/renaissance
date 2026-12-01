@@ -29,6 +29,7 @@ export default function Dashboard(): React.JSX.Element {
     const fetchProjects = async () => {
       try {
         const data = await projectsClient.list();
+        console.log('Data:', data);
         setProjects(data.projects);
       } catch (error) {
         console.error('Failed to fetch projects:', error);

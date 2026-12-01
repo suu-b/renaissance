@@ -16,6 +16,7 @@ export class Startup {
   private installPath: string;
   private runtimePath: string;
   private userPath: string;
+  private userProfilePath: string;
 
   private gitVersion: string;
   private sqliteVersion: string;
@@ -26,6 +27,7 @@ export class Startup {
     installPath: string,
     runtimePath: string,
     userPath: string,
+    userProfilePath: string,
     gitVersion: string,
     sqliteVersion: string,
     isPackaged: boolean,
@@ -34,6 +36,7 @@ export class Startup {
     this.installPath = installPath;
     this.runtimePath = runtimePath;
     this.userPath = userPath;
+    this.userProfilePath = userProfilePath;
     this.gitVersion = gitVersion;
     this.sqliteVersion = sqliteVersion;
     this.isPackaged = isPackaged;
@@ -364,7 +367,7 @@ export class Startup {
       PORT: String(serverPort),
       USER_RENAISSANCE_DATA_PATH: path.join(this.userPath, 'data'),
       USER_RENAISSANCE_TMP_WS_DIR_PATH: path.join(this.userPath, 'workspace'),
-      USER_RENAISSANCE_PROFILE_PATH: path.join(this.userPath, 'user.json'),
+      USER_RENAISSANCE_PROFILE_PATH: this.userProfilePath,
       RENAISSANCE_INSTALL_PATH: this.installPath,
       RENAISSANCE_RUNTIME_PATH: this.runtimePath,
       RENAISSANCE_GIT_PATH: paths.gitPath,
@@ -416,39 +419,56 @@ export class Startup {
     }
   }
 
+  private saveCurrentUser(user: { id: string; displayName: string; createdAt?: string | Date }): void {
+    fs.mkdirSync(path.dirname(this.userProfilePath), { recursive: true });
+    const profile = {
+      id: user.id,
+      displayName: user.displayName,
+      createdAt: user.createdAt ?? new Date().toISOString()
+    };
+    fs.writeFileSync(this.userProfilePath, JSON.stringify(profile, null, 2), 'utf-8');
+    console.log('Saved current user profile to:', this.userProfilePath);
+  }
+
   private async ensureUserEntry(serverPort: number): Promise<{ id: string; name: string }> {
     const res = await fetch(`http://127.0.0.1:${serverPort}/api/v1/user/all`);
     const { data: users } = await res.json();
 
-    if (!users || users.length == 0) {
+    let activeUser: { id: string; displayName?: string; name?: string; username?: string; createdAt?: string };
+
+    if (!users || users.length === 0) {
       const createRes = await fetch(`http://127.0.0.1:${serverPort}/api/v1/user`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: 'Guest', is_guest: true })
       });
       const newUser = await createRes.json();
-      return {
-        id: newUser.data.id,
-        name: newUser.data.displayName || newUser.data.name || 'Guest'
-      };
+      activeUser = newUser.data;
+    } else if (users.length === 1) {
+      activeUser = users[0];
+    } else {
+      const selectedUserId = await this.promptRenderer<string>(
+        'onboarding:select-user',
+        users,
+        'onboarding:user-selected'
+      );
+      const matchedUser = users.find((u: any) => u.id === selectedUserId);
+      if (!matchedUser) {
+        throw new Error(`Selected user '${selectedUserId}' not found`);
+      }
+      activeUser = matchedUser;
     }
 
-    if (users.length === 1) {
-      return {
-        id: users[0].id,
-        name: users[0].displayName || users[0].name || users[0].username || 'User'
-      };
-    }
+    const displayName = activeUser.displayName || activeUser.name || activeUser.username || 'Guest';
+    this.saveCurrentUser({
+      id: activeUser.id,
+      displayName,
+      createdAt: activeUser.createdAt
+    });
 
-    const selectedUserId = await this.promptRenderer<string>(
-      'onboarding:select-user',
-      users,
-      'onboarding:user-selected'
-    );
-    const matchedUser = users.find((u: any) => u.id === selectedUserId);
     return {
-      id: selectedUserId,
-      name: matchedUser?.displayName || matchedUser?.name || matchedUser?.username || 'User'
+      id: activeUser.id,
+      name: displayName
     };
   }
 

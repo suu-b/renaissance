@@ -17,8 +17,7 @@ import Chapter from './pages/Chapter';
 import ProjectLayout from './pages/ProjectLayout';
 import {
   BreadcrumbProvider,
-  useBreadcrumb,
-  type BreadcrumbItem
+  useBreadcrumb
 } from './context/BreadcrumbContext';
 import { config } from './config';
 

@@ -1,39 +1,21 @@
 import { FastifyInstance } from "fastify";
 import { ZodTypeProvider } from "fastify-type-provider-zod";
+import { randomUUID } from "node:crypto";
 import {
   CARResponses,
   sendSuccess,
   sendError,
   Errors,
 } from "@renaissance/shared";
-import { getUserProfileOrNull } from "../../utils/userProfile.js";
+import { resolveCurrentUser } from "../../utils/resolveCurrentUser.js";
 import {
   CreateUserSchema,
   UpdateUserSchema,
   UserParamsSchema,
 } from "./types.js";
-import { randomUUID } from "node:crypto";
 
 export async function userRouter(app: FastifyInstance) {
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
-
-  const resolveCurrentUser = () => {
-    const fileProfile = getUserProfileOrNull(app.config.USER_PROFILE_PATH);
-    if (fileProfile?.id) {
-      return app.indexService.ensureUser({
-        id: fileProfile.id,
-        displayName: fileProfile.displayName || "Guest",
-      });
-    }
-    const existingUsers = app.indexService.getAllUsers();
-    if (existingUsers.length > 0) {
-      return existingUsers[0];
-    }
-    return app.indexService.ensureUser({
-      id: "default-user",
-      displayName: "Guest",
-    });
-  };
 
   // POST /api/v1/user (Create user / guest)
   typedApp.post(
@@ -51,7 +33,10 @@ export async function userRouter(app: FastifyInstance) {
         const userId = body.id || randomUUID();
         const displayName =
           body.displayName || body.name || (body.is_guest ? "Guest" : "Author");
-        const user = app.indexService.ensureUser({ id: userId, displayName });
+        const user = app.indexingService.usersIndex.ensureUser({
+          id: userId,
+          displayName,
+        });
         return reply.status(201).send(sendSuccess(user));
       } catch (error) {
         app.log.error(error, "Failed to create user");
@@ -71,7 +56,7 @@ export async function userRouter(app: FastifyInstance) {
     },
     async (_request, reply) => {
       try {
-        const user = resolveCurrentUser();
+        const user = resolveCurrentUser(app);
         return reply.status(200).send(sendSuccess(user));
       } catch (error) {
         app.log.error(error, "Failed to get user");
@@ -91,7 +76,7 @@ export async function userRouter(app: FastifyInstance) {
     },
     async (_request, reply) => {
       try {
-        const users = app.indexService.getAllUsers();
+        const users = app.indexingService.usersIndex.getAllUsers();
         return reply.status(200).send(sendSuccess(users));
       } catch (error) {
         app.log.error(error, "Failed to get all users");
@@ -113,7 +98,7 @@ export async function userRouter(app: FastifyInstance) {
     async (request, reply) => {
       try {
         const { id } = request.params;
-        const user = app.indexService.getUserById(id);
+        const user = app.indexingService.usersIndex.getUserById(id);
         if (!user) {
           return reply.status(404).send(sendError(Errors.USER_NOT_FOUND));
         }
@@ -137,10 +122,12 @@ export async function userRouter(app: FastifyInstance) {
     },
     async (request, reply) => {
       try {
-        const user = resolveCurrentUser();
+        const user = resolveCurrentUser(app);
         const { displayName } = request.body;
-        app.indexService.updateUser(user.id, displayName);
-        const updated = app.indexService.getUserById(user.id);
+        const updated = app.indexingService.usersIndex.updateUserDisplayName(
+          user.id,
+          displayName,
+        );
         return reply.status(200).send(sendSuccess(updated));
       } catch (error) {
         app.log.error(error, "Failed to update user");

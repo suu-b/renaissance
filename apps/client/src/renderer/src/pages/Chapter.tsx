@@ -52,7 +52,7 @@ export default function Chapter() {
 
   // Get current branch name
   const currentBranchName =
-    branches.find((branch) => branch.id === currentBranch)?.branchName || 'Unknown Branch';
+    branches.find((branch) => branch.id === currentBranch)?.name || 'Unknown Branch';
 
   useEffect(() => {
     const projectLabel = project?.name || 'Project';
@@ -164,7 +164,7 @@ export default function Chapter() {
   };
 
   const handleUpdateChapter = async () => {
-    if (!chapterId || !config.serverUrl) {
+    if (!chapterId) {
       setError('Chapter information is missing');
       return;
     }
@@ -227,11 +227,8 @@ export default function Chapter() {
 
     try {
       await chaptersClient.saveContent(chapterId, {
-        project: projectId,
-        projectId,
-        id: chapterId,
         content,
-        message: saveMessage.trim() || undefined,
+        message: saveMessage.trim() || 'Update chapter',
         branchId: currentBranch || undefined,
         branch: currentBranch || undefined
       });

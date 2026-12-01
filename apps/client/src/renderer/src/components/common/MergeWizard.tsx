@@ -10,8 +10,6 @@ type MergeWizardProps = {
   isOpen: boolean;
   projectId?: string;
   branchName: string;
-  currentBranchId?: string;
-  mainBranchId?: string;
   mainBranchName?: string;
   onClose: () => void;
 };
@@ -20,8 +18,6 @@ export default function MergeWizard({
   isOpen,
   projectId,
   branchName,
-  currentBranchId,
-  mainBranchId,
   mainBranchName,
   onClose
 }: MergeWizardProps) {
@@ -31,7 +27,7 @@ export default function MergeWizard({
     Array<{ filePath: string; chapterId: string; chapterName: string }>
   >([]);
   const [fileDiffs, setFileDiffs] = useState<
-    Array<{ filePath: string; chapterId: string; chapterName: string; diff: string }>
+    Array<{ filePath: string; diff: string }>
   >([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -242,7 +238,7 @@ export default function MergeWizard({
                   <div className="border-t border-foreground/20 bg-foreground/[0.02]">
                     <div className="p-4">
                       {(() => {
-                        const diff = fileDiffs.find((d) => d.chapterId === file.chapterId)?.diff;
+                        const diff = fileDiffs.find((d) => d.filePath === file.filePath)?.diff;
 
                         if (!diff) {
                           return (

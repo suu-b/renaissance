@@ -17,8 +17,6 @@ type ChapterReadViewProps = {
 export default function ChapterReadView({
   title,
   content,
-  chapterNumber,
-  totalChapters,
   onPrevious,
   onNext
 }: ChapterReadViewProps) {
@@ -26,8 +24,6 @@ export default function ChapterReadView({
     <ChapterReader
       title={title}
       content={content}
-      chapterNumber={chapterNumber}
-      totalChapters={totalChapters}
       onPrevious={onPrevious}
       onNext={onNext}
     />

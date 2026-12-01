@@ -41,7 +41,7 @@ export default function NewChapter(): React.JSX.Element {
 
   // Get current branch name
   const currentBranchName =
-    branches.find((branch) => branch.id === currentBranch)?.branchName || 'Unknown Branch';
+    branches.find((branch) => branch.id === currentBranch)?.name || 'Unknown Branch';
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
@@ -63,6 +63,12 @@ export default function NewChapter(): React.JSX.Element {
       return;
     }
 
+    if (!projectId) {
+      setError('Project ID is missing');
+      setIsLoading(false);
+      return;
+    }
+
     if (!currentBranch) {
       setError('No branch selected. Please select a branch first.');
       setIsLoading(false);
@@ -71,8 +77,7 @@ export default function NewChapter(): React.JSX.Element {
 
     try {
       await chaptersClient.create({
-        projectId: projectId,
-        project: projectId,
+        projectId,
         name: formData.name.trim(),
         branchId: currentBranch
       });

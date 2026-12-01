@@ -11,7 +11,7 @@ import {
   UpdateWorkspaceRequestSchema,
   ReconciledWorkspaceItemObject,
 } from "@renaissance/shared";
-import { getUserProfileOrNull } from "../../utils/userProfile.js";
+import { resolveCurrentUser } from "../../utils/resolveCurrentUser.js";
 import {
   WorkspaceParamsSchema,
   WorkspaceQuerySchema,
@@ -21,28 +21,11 @@ import {
 export async function workspaceRouter(app: FastifyInstance) {
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
 
-  const resolveCurrentUser = (queryUserId?: string) => {
-    if (queryUserId) {
-      return { id: queryUserId };
-    }
-    const fileProfile = getUserProfileOrNull(app.config.USER_PROFILE_PATH);
-    if (fileProfile?.id) {
-      return app.indexService.ensureUser({
-        id: fileProfile.id,
-        displayName: fileProfile.displayName || "Guest",
-      });
-    }
-    const existingUsers = app.indexService.getAllUsers();
-    if (existingUsers.length > 0) {
-      return existingUsers[0];
-    }
-    return app.indexService.ensureUser({
-      id: "default-user",
-      displayName: "Guest",
-    });
+  const resolveUserId = (queryUserId?: string): string => {
+    return queryUserId || resolveCurrentUser(app).id;
   };
 
-  // GET /api/v1/workspaces/reconcile or POST /api/v1/workspaces/reconcile
+  // GET /api/v1/workspaces/reconcile
   // Reconcile workspaces between SQLite and filesystem:
   // | DB record | Filesystem dir | Action |
   // | Exists    | Exists         | Verify and reuse. |
@@ -60,14 +43,15 @@ export async function workspaceRouter(app: FastifyInstance) {
     },
     async (request, reply) => {
       try {
-        const user = resolveCurrentUser(request.query.user_id);
+        const userId = resolveUserId(request.query.user_id);
         const baseDir = app.config.WORKSPACE_PATH;
 
         if (!fs.existsSync(baseDir)) {
           fs.mkdirSync(baseDir, { recursive: true });
         }
 
-        const dbWorkspaces = app.indexService.getAllWorkspaces(user.id);
+        const dbWorkspaces =
+          app.indexingService.workspacesIndex.getWorkspacesByUserId(userId);
         const dbWorkspaceMap = new Map(dbWorkspaces.map((ws) => [ws.name, ws]));
 
         const diskEntries = fs.readdirSync(baseDir, { withFileTypes: true });
@@ -83,23 +67,21 @@ export async function workspaceRouter(app: FastifyInstance) {
         for (const ws of dbWorkspaces) {
           const wsPath = path.join(baseDir, ws.name);
           if (diskDirs.has(ws.name)) {
-            // Exists in DB + Exists on FS -> Verify and reuse
             reconciled.push({
               id: ws.id,
               name: ws.name,
               path: wsPath,
               status: "verified",
-              userId: ws.userId,
+              userId,
             });
           } else {
-            // Exists in DB + Missing on FS -> Recreate directory
             fs.mkdirSync(wsPath, { recursive: true });
             reconciled.push({
               id: ws.id,
               name: ws.name,
               path: wsPath,
               status: "recreated",
-              userId: ws.userId,
+              userId,
             });
           }
         }
@@ -113,7 +95,7 @@ export async function workspaceRouter(app: FastifyInstance) {
               name: dirName,
               path: wsPath,
               status: "orphan",
-              userId: user.id,
+              userId,
             });
           }
         }
@@ -138,8 +120,9 @@ export async function workspaceRouter(app: FastifyInstance) {
     },
     async (request, reply) => {
       try {
-        const user = resolveCurrentUser(request.query.user_id);
-        const workspaces = app.indexService.getAllWorkspaces(user.id);
+        const userId = resolveUserId(request.query.user_id);
+        const workspaces =
+          app.indexingService.workspacesIndex.getWorkspacesByUserId(userId);
         return reply.status(200).send(sendSuccess({ workspaces }));
       } catch (error) {
         app.log.error(error, "Failed to fetch workspaces");
@@ -160,13 +143,13 @@ export async function workspaceRouter(app: FastifyInstance) {
     },
     async (request, reply) => {
       try {
-        const user = resolveCurrentUser();
+        const user = resolveCurrentUser(app);
         const { name } = request.body;
-        const workspaceId = app.indexService.createWorkspace({
-          userId: user.id,
-          name,
-        });
-        const workspace = app.indexService.getWorkspaceById(workspaceId);
+        const workspace =
+          app.indexingService.workspacesIndex.createWorkspace({
+            userId: user.id,
+            name,
+          });
         return reply.status(201).send(sendSuccess(workspace));
       } catch (error) {
         app.log.error(error, "Failed to create workspace");
@@ -188,7 +171,8 @@ export async function workspaceRouter(app: FastifyInstance) {
     async (request, reply) => {
       try {
         const { id } = request.params;
-        const workspace = app.indexService.getWorkspaceById(id);
+        const workspace =
+          app.indexingService.workspacesIndex.getWorkspaceById(id);
         if (!workspace) {
           return reply.status(404).send(sendError(Errors.RESOURCE_NOT_FOUND));
         }
@@ -215,11 +199,11 @@ export async function workspaceRouter(app: FastifyInstance) {
       try {
         const { id } = request.params;
         const { name } = request.body;
-        const updated = app.indexService.updateWorkspace(id, name);
-        if (!updated) {
+        const workspace =
+          app.indexingService.workspacesIndex.updateWorkspaceNameById(id, name);
+        if (!workspace) {
           return reply.status(404).send(sendError(Errors.RESOURCE_NOT_FOUND));
         }
-        const workspace = app.indexService.getWorkspaceById(id);
         return reply.status(200).send(sendSuccess(workspace));
       } catch (error) {
         app.log.error(error, "Failed to update workspace");
@@ -241,7 +225,8 @@ export async function workspaceRouter(app: FastifyInstance) {
     async (request, reply) => {
       try {
         const { id } = request.params;
-        const deleted = app.indexService.deleteWorkspace(id);
+        const deleted =
+          app.indexingService.workspacesIndex.deleteWorkspaceById(id);
         if (!deleted) {
           return reply.status(404).send(sendError(Errors.RESOURCE_NOT_FOUND));
         }

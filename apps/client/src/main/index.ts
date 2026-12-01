@@ -88,6 +88,7 @@ ipcMain.handle('start-up', async () => {
     RENAISSANCE_INSTALL_PATH,
     RENAISSANCE_RUNTIME_PATH,
     USER_RENAISSANCE_DIR_PATH,
+    USER_RENAISSANCE_PROFILE_PATH,
     GIT_VERSION,
     SQLITE_VERSION,
     app.isPackaged,
