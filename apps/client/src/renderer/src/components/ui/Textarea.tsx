@@ -1,7 +1,7 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 
 const textareaVariants = cva(
-  'bg-transparent border border-border rounded-lg font-sans text-sm px-4 py-3 transition-all duration-200 ease-out focus:outline-none resize-vertical min-h-[120px] leading-relaxed placeholder:text-muted placeholder:opacity-60',
+  'bg-transparent border border-border rounded-lg font-sans text-sm px-4 py-3 transition-[border-color,box-shadow] duration-200 ease-out focus:outline-none resize-vertical min-h-[120px] leading-relaxed placeholder:text-muted placeholder:opacity-60',
   {
     variants: {
       variant: {

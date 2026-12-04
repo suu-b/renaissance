@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FiPlus } from 'react-icons/fi';
+import { FiPlus, FiUser } from 'react-icons/fi';
 
 import Page from '../components/layout/Page';
 import Typography from '../components/ui/Typography';
@@ -12,6 +12,7 @@ import ToolKit from '../components/common/ToolKit';
 import NewTool from '../components/ui/NewTool';
 import MergeTool from '../components/ui/MergeTool';
 import MergeWizard from '../components/common/MergeWizard';
+import CreateChapterWizard from '../components/common/CreateChapterWizard';
 import Button from '../components/ui/Button';
 import Modal from '../components/ui/Modal';
 import Input from '../components/ui/Input';
@@ -21,12 +22,13 @@ import SearchableDropdown from '../components/ui/SearchableDropdown';
 
 import { useProject } from '../context/ProjectContext';
 import { useBreadcrumb } from '../context/BreadcrumbContext';
+import { usePreferences } from '../context/PreferencesContext';
 
 import { projectsClient } from '../api';
 
 export default function Project() {
   const navigate = useNavigate();
-  const { showToast } = useToast();
+  const { toast } = useToast();
   const {
     project,
     chapters,
@@ -38,13 +40,15 @@ export default function Project() {
     deleteProject,
     bulkDeleteChapters,
     refreshProject,
+    refreshChapters,
+    refreshHistory,
     createBranch,
     switchBranch
   } = useProject();
   const { setBreadcrumbs } = useBreadcrumb();
+  const { contentSize } = usePreferences();
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [error, setError] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [projectsToDelete, setProjectsToDelete] = useState<string[]>([]);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -55,6 +59,7 @@ export default function Project() {
   const [newBranchName, setNewBranchName] = useState('');
   const [creatingBranch, setCreatingBranch] = useState(false);
   const [showMergeWizard, setShowMergeWizard] = useState(false);
+  const [showCreateChapterWizard, setShowCreateChapterWizard] = useState(false);
 
   // Ensure the default branch is always in the dropdown options.
   // If it is missing from the server response (e.g. still loading), we do not
@@ -94,23 +99,21 @@ export default function Project() {
     if (!project?.id) return;
     try {
       await deleteProject(project.id);
-      showToast('Project deleted successfully', 'info');
+      toast.info('Project deleted successfully');
       navigate('/dashboard');
     } catch (error) {
       console.error('Failed to delete project:', error);
-      setError(error instanceof Error ? error.message : 'Failed to delete project');
-      showToast('Failed to delete project', 'alert');
+      toast.error(error instanceof Error ? error.message : 'Failed to delete project');
     }
   };
 
   const handleBulkDeleteChapters = async (chapterIds: string[]) => {
     try {
       await bulkDeleteChapters(chapterIds);
-      showToast(`Successfully deleted ${chapterIds.length} chapters`, 'info');
+      toast.info(`Successfully deleted ${chapterIds.length} chapters`);
     } catch (error) {
       console.error('Failed to bulk delete chapters:', error);
-      setError(error instanceof Error ? error.message : 'Failed to delete chapters');
-      showToast('Failed to delete chapters', 'alert');
+      toast.error(error instanceof Error ? error.message : 'Failed to delete chapters');
     }
   };
 
@@ -145,7 +148,6 @@ export default function Project() {
     if (!project?.id) return;
 
     setUpdating(true);
-    setError(null);
 
     try {
       await projectsClient.update(project.id, {
@@ -154,13 +156,11 @@ export default function Project() {
       });
 
       setShowEditModal(false);
-      showToast('Project updated successfully', 'info');
+      toast.info('Project updated successfully');
       await refreshProject();
     } catch (error) {
       console.error('Failed to update project:', error);
-
-      setError(error instanceof Error ? error.message : 'Failed to update project');
-      showToast('Failed to update project', 'alert');
+      toast.error(error instanceof Error ? error.message : 'Failed to update project');
     } finally {
       setUpdating(false);
     }
@@ -174,22 +174,20 @@ export default function Project() {
 
   const handleCreateBranch = async () => {
     if (!newBranchName.trim()) {
-      showToast('Branch name cannot be empty', 'alert');
+      toast.alert('Branch name cannot be empty');
       return;
     }
 
     setCreatingBranch(true);
-    setError(null);
 
     try {
       await createBranch(newBranchName.trim());
       setShowNewBranchModal(false);
       setNewBranchName('');
-      showToast('Branch created successfully', 'info');
+      toast.info('Branch created successfully');
     } catch (error) {
       console.error('Failed to create branch:', error);
-      setError(error instanceof Error ? error.message : 'Failed to create branch');
-      showToast('Failed to create branch', 'alert');
+      toast.error(error instanceof Error ? error.message : 'Failed to create branch');
     } finally {
       setCreatingBranch(false);
     }
@@ -201,11 +199,9 @@ export default function Project() {
 
     try {
       await switchBranch(selectedBranch.id);
-      // showToast(`Switched to branch ${branchName}`, 'info')
     } catch (error) {
       console.error('Failed to switch branch:', error);
-      setError(error instanceof Error ? error.message : 'Failed to switch branch');
-      showToast('Failed to switch branch', 'alert');
+      toast.error(error instanceof Error ? error.message : 'Failed to switch branch');
     }
   };
 
@@ -215,8 +211,11 @@ export default function Project() {
   };
 
   return (
-    <Page variant="default" className="flex gap-4">
-      <div className="mx-auto w-[60vw]">
+    <Page
+      variant={contentSize}
+      className={contentSize === 'wide' ? 'flex gap-6 items-start' : 'flex flex-col gap-6'}
+    >
+      <div className={contentSize === 'wide' ? 'flex-1 min-w-0' : 'w-full'}>
         <div className="mb-4 flex justify-between items-center">
           <div>
             <BackLink fallbackPath="/dashboard" />
@@ -232,36 +231,68 @@ export default function Project() {
           /> */}
         </div>
 
-        <div className="mb-6 flex justify-between items-center gap-4">
-          <Typography variant="h1">{project?.name}</Typography>
+        <div className="mb-6">
+          <div className="flex justify-between items-center gap-4">
+            <Typography variant="h1">{project?.name}</Typography>
 
-          <div className="flex gap-3 justify-center items-center shrink-0">
-            <SearchableDropdown
-              options={allBranches.map((branch) => branch.name)}
-              value={allBranches.find((branch) => branch.id === currentBranch)?.name}
-              defaultIndex={allBranches.findIndex((branch) => branch.id === currentBranch)}
-              onSelect={handleBranchSelect}
-              variant="default"
-            />
-            <NewTool size="sm" onClick={() => setShowNewBranchModal(true)} />
-            <MergeTool
-              size="sm"
-              onClick={() => setShowMergeWizard(true)}
-              disabled={currentBranch === project?.defaultBranch}
-            />
-            <ToolKit
-              size="sm"
-              confirm={true}
-              confirmTitle="Delete Project"
-              confirmContent="Are you sure you want to delete this project? This action cannot be undone."
-              onDelete={handleDelete}
-              onEdit={handleEdit}
-              showNew={false}
-            />
+            <div className="flex gap-3 justify-center items-center shrink-0">
+              <SearchableDropdown
+                options={allBranches.map((branch) => branch.name)}
+                value={allBranches.find((branch) => branch.id === currentBranch)?.name}
+                defaultIndex={allBranches.findIndex((branch) => branch.id === currentBranch)}
+                onSelect={handleBranchSelect}
+                variant="default"
+              />
+              <NewTool size="sm" onClick={() => setShowNewBranchModal(true)} />
+              <MergeTool
+                size="sm"
+                onClick={() => setShowMergeWizard(true)}
+                disabled={currentBranch === project?.defaultBranch}
+              />
+              <ToolKit
+                size="sm"
+                confirm={true}
+                confirmTitle="Delete Project"
+                confirmContent="Are you sure you want to delete this project? This action cannot be undone."
+                onDelete={handleDelete}
+                onEdit={handleEdit}
+                showNew={false}
+              />
+            </div>
+          </div>
+
+          <Typography variant="p" className='mt-2'>
+            {project?.description || 'No description available.'}
+          </Typography>
+
+          <div className="mt-4 pt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-6 rounded-full bg-foreground/10 flex items-center justify-center shrink-0">
+                <FiUser className="text-foreground/60 text-xs" />
+              </div>
+              <Typography variant="small" className="text-foreground/60">
+                Owner{' '}
+                <span className="font-semibold text-foreground/85">
+                  {project?.user.displayName || 'Unknown'}
+                </span>
+              </Typography>
+            </div>
+
+            <Typography variant="small" className="text-foreground/60">
+              Created{' '}
+              <span className="font-semibold text-foreground/85">
+                {project?.createdAt ? new Date(project.createdAt).toLocaleDateString() : 'Unknown'}
+              </span>
+            </Typography>
+
+            <Typography variant="small" className="text-foreground/60">
+              Last updated{' '}
+              <span className="font-semibold text-foreground/85">
+                {project?.updatedAt ? new Date(project.updatedAt).toLocaleDateString() : 'Unknown'}
+              </span>
+            </Typography>
           </div>
         </div>
-
-        {error && <div className="mb-4 text-sm text-red-600">{error}</div>}
 
         <div className="flex items-center gap-2 mb-4">
           <SearchBar
@@ -275,7 +306,7 @@ export default function Project() {
           <Button
             variant="primary"
             size="md"
-            onClick={() => navigate(`/project/${project?.id}/new-chapter`)}
+            onClick={() => setShowCreateChapterWizard(true)}
           >
             <FiPlus /> New Chapter
           </Button>
@@ -291,50 +322,11 @@ export default function Project() {
         />
       </div>
 
-      <div className="mx-auto w-[25vw]">
-        <div className="mb-4 p-4 rounded-lg border border-foreground/10 bg-gradient-to-br from-gray-50 to-white">
-          <Typography variant="h4" className="mb-3">
-            Project Details
-          </Typography>
-
-          <div className="flex flex-col gap-2">
-            <Typography variant="muted" className="text-muted-foreground">
-              Owner:{' '}
-              <span className="text-foreground font-semibold">
-                {project?.user.displayName || 'Unknown'}
-              </span>
-            </Typography>
-
-            <Typography variant="muted" className="text-muted-foreground">
-              Created:{' '}
-              <span className="text-foreground font-semibold">
-                {project?.createdAt ? new Date(project.createdAt).toLocaleDateString() : 'Unknown'}
-              </span>
-            </Typography>
-
-            <Typography variant="muted" className="text-muted-foreground">
-              Last Updated:{' '}
-              <span className="text-foreground font-semibold">
-                {project?.updatedAt ? new Date(project.updatedAt).toLocaleDateString() : 'Unknown'}
-              </span>
-            </Typography>
-
-            <Typography variant="muted" className="text-muted-foreground">
-              Chapters: <span className="text-foreground font-semibold">{chapters.length}</span>
-            </Typography>
-          </div>
-
-          <div className="mt-4 pt-4 border-t border-foreground/10">
-            <Typography variant="h4" className="mb-2">
-              Description
-            </Typography>
-
-            <Typography variant="p" className="text-sm text-muted-foreground leading-relaxed">
-              {project?.description || 'No description available.'}
-            </Typography>
-          </div>
-        </div>
-
+      <div
+        className={
+          contentSize === 'wide' ? 'w-[30%] min-w-[240px] max-w-sm shrink-0' : 'w-full'
+        }
+      >
         <Stream history={history} projectId={project?.id} className="mb-4" />
       </div>
 
@@ -437,6 +429,20 @@ export default function Project() {
           allBranches.find((branch) => branch.id === project?.defaultBranch)?.name ?? undefined
         }
         onClose={() => setShowMergeWizard(false)}
+        onMerged={async () => {
+          await Promise.all([refreshChapters(), refreshHistory()]);
+        }}
+      />
+
+      <CreateChapterWizard
+        isOpen={showCreateChapterWizard}
+        projectId={project?.id}
+        branchId={currentBranch}
+        branchName={allBranches.find((branch) => branch.id === currentBranch)?.name}
+        onClose={() => setShowCreateChapterWizard(false)}
+        onCreated={async () => {
+          await Promise.all([refreshChapters(), refreshHistory()]);
+        }}
       />
     </Page>
   );

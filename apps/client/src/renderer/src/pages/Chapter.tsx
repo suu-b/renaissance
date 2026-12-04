@@ -10,6 +10,7 @@ import Input from '@renderer/components/ui/Input';
 import { useToast } from '@renderer/components/ui/Toast';
 import { useProject } from '@renderer/context/ProjectContext';
 import { useBreadcrumb } from '@renderer/context/BreadcrumbContext';
+import { usePreferences } from '@renderer/context/PreferencesContext';
 import { chaptersClient } from '@renderer/api';
 
 type EditorNode = {
@@ -26,18 +27,17 @@ export default function Chapter() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const mode = searchParams.get('mode');
-  const { showToast } = useToast();
+  const { toast } = useToast();
 
   const { getPreviousChapter, getNextChapter, deleteChapter, project, currentBranch, branches } =
     useProject();
   const { setBreadcrumbs } = useBreadcrumb();
+  const { contentSize } = usePreferences();
 
   const [content, setContent] = useState<EditorNode[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [updating, setUpdating] = useState(false);
-
-  const [error, setError] = useState<string | null>(null);
 
   const [chapterName, setChapterName] = useState('');
   const [editChapterName, setEditChapterName] = useState('');
@@ -73,13 +73,12 @@ export default function Chapter() {
   useEffect(() => {
     const fetchChapter = async () => {
       if (!projectId || !chapterId) {
-        setError('Chapter information is missing');
+        toast.error('Chapter information is missing');
         setLoading(false);
         return;
       }
 
       setLoading(true);
-      setError(null);
 
       try {
         const chapterData = await chaptersClient.getContent(chapterId, currentBranch || undefined);
@@ -94,14 +93,13 @@ export default function Chapter() {
 
             if (Array.isArray(parsedDraft)) {
               setContent(parsedDraft);
-              showToast('Loaded from local draft', 'info');
+              toast.info('Loaded from local draft');
               return;
             }
 
             localStorage.removeItem(draftKey);
           } catch (error) {
             console.error('Failed to parse local chapter draft:', error);
-
             localStorage.removeItem(draftKey);
           }
         }
@@ -109,15 +107,14 @@ export default function Chapter() {
         setContent(chapterData.content || []);
       } catch (error) {
         console.error('Failed to fetch chapter:', error);
-
-        setError(error instanceof Error ? error.message : 'Failed to load chapter');
+        toast.error(error instanceof Error ? error.message : 'Failed to load chapter');
       } finally {
         setLoading(false);
       }
     };
 
     fetchChapter();
-  }, [projectId, chapterId, draftKey, currentBranch]);
+  }, [projectId, chapterId, draftKey, currentBranch, toast]);
 
   const handlePrevious = () => {
     if (previousChapter) {
@@ -134,7 +131,6 @@ export default function Chapter() {
   // ToolKit Edit button:
   // Opens the popup for changing the chapter name.
   const handleEditChapterName = () => {
-    setError(null);
     setEditChapterName(chapterName);
     setShowEditModal(true);
   };
@@ -147,37 +143,27 @@ export default function Chapter() {
     navigate(`/project/${projectId}/chapter/${chapterId}?mode=write`);
   };
 
-  // ToolKit Add button:
-  // Opens the new chapter page.
-  // const handleAddChapter = () => {
-  //   if (!projectId) return
-
-  //   navigate(`/project/${projectId}/new-chapter`)
-  // }
-
   const cancelEdit = () => {
     if (updating) return;
 
     setShowEditModal(false);
     setEditChapterName(chapterName);
-    setError(null);
   };
 
   const handleUpdateChapter = async () => {
     if (!chapterId) {
-      setError('Chapter information is missing');
+      toast.error('Chapter information is missing');
       return;
     }
 
     const trimmedName = editChapterName.trim();
 
     if (!trimmedName) {
-      setError('Chapter name is required');
+      toast.alert('Chapter name is required');
       return;
     }
 
     setUpdating(true);
-    setError(null);
 
     try {
       await chaptersClient.update(chapterId, {
@@ -188,12 +174,10 @@ export default function Chapter() {
       setEditChapterName(trimmedName);
       setShowEditModal(false);
 
-      showToast('Chapter name updated successfully', 'info');
+      toast.info('Chapter name updated successfully');
     } catch (error) {
       console.error('Failed to update chapter:', error);
-
-      setError(error instanceof Error ? error.message : 'Failed to update chapter');
-      showToast('Failed to update chapter', 'alert');
+      toast.error(error instanceof Error ? error.message : 'Failed to update chapter');
     } finally {
       setUpdating(false);
     }
@@ -205,24 +189,21 @@ export default function Chapter() {
     try {
       await deleteChapter(chapterId);
 
-      showToast('Chapter deleted successfully', 'info');
+      toast.info('Chapter deleted successfully');
       navigate(`/project/${projectId}`);
     } catch (error) {
       console.error('Failed to delete chapter:', error);
-
-      setError(error instanceof Error ? error.message : 'Failed to delete chapter');
-      showToast('Failed to delete chapter', 'alert');
+      toast.error(error instanceof Error ? error.message : 'Failed to delete chapter');
     }
   };
 
   const handleSaveWithMessage = async () => {
     if (!projectId || !chapterId) {
-      setError('Chapter information is missing');
+      toast.error('Chapter information is missing');
       return;
     }
 
     setSaving(true);
-    setError(null);
     setShowSavePopover(false);
 
     try {
@@ -237,13 +218,11 @@ export default function Chapter() {
         localStorage.removeItem(draftKey);
       }
 
-      showToast('Chapter saved successfully', 'info');
+      toast.info('Chapter saved successfully');
       navigate(`/project/${projectId}/chapter/${chapterId}?mode=read`);
     } catch (error) {
       console.error('Failed to save chapter:', error);
-
-      setError(error instanceof Error ? error.message : 'Failed to save chapter');
-      showToast('Failed to save chapter', 'alert');
+      toast.error(error instanceof Error ? error.message : 'Failed to save chapter');
     } finally {
       setSaving(false);
     }
@@ -257,7 +236,7 @@ export default function Chapter() {
   const handleCancel = () => {
     if (draftKey && localStorage.getItem(draftKey)) {
       localStorage.removeItem(draftKey);
-      showToast('Draft discarded', 'info');
+      toast.info('Draft discarded');
     }
 
     navigate(`/project/${projectId}/chapter/${chapterId}?mode=read`);
@@ -268,22 +247,20 @@ export default function Chapter() {
       const parsedContent: EditorNode[] = JSON.parse(value);
 
       setContent(parsedContent);
-      setError(null);
 
       if (draftKey) {
         localStorage.setItem(draftKey, JSON.stringify(parsedContent));
       }
     } catch (error) {
       console.error('Failed to parse editor content:', error);
-
-      setError('Failed to process editor content');
+      toast.error('Failed to process editor content');
     }
   };
 
   const handleLocalSave = () => {
     if (draftKey) {
       localStorage.setItem(draftKey, JSON.stringify(content));
-      showToast('Saved to local storage', 'info');
+      toast.info('Saved to local storage');
     }
   };
 
@@ -293,7 +270,7 @@ export default function Chapter() {
   };
 
   return (
-    <Page variant="default" className="mx-auto max-w-4xl min-h-[70vh]">
+    <Page variant={contentSize} className="min-h-[70vh]">
       <div className="mb-6 flex items-start justify-between">
         <div>
           <BackLink fallbackPath={`/project/${projectId}`} />
@@ -395,12 +372,6 @@ export default function Chapter() {
               Updating chapter...
             </div>
           )}
-
-          {error && (
-            <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">
-              {error}
-            </div>
-          )}
         </div>
       </Modal>
 
@@ -412,8 +383,6 @@ export default function Chapter() {
 
       {loading ? (
         <div className="py-10 text-center text-muted-foreground">Loading chapter...</div>
-      ) : error && !content.length ? (
-        <div className="py-10 text-center text-red-600">{error}</div>
       ) : isWriteMode ? (
         <ChapterWriteView
           title={chapterName || 'Chapter'}

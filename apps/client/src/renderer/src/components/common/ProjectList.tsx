@@ -8,6 +8,7 @@ import Card from '../ui/Card';
 import Button from '../ui/Button';
 import Pagination from '../ui/Pagination';
 import Typography from '../ui/Typography';
+import CreateProjectWizard from './CreateProjectWizard';
 
 import type { ProjectObject } from '@renaissance/shared';
 
@@ -44,6 +45,7 @@ export default function ProjectList({
   const navigate = useNavigate();
   const location = useLocation();
   const [selectedProjects, setSelectedProjects] = useState<Set<string>>(new Set());
+  const [showCreateWizard, setShowCreateWizard] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -103,7 +105,7 @@ export default function ProjectList({
     onBulkDelete(Array.from(selectedProjects));
   };
 
-  const cardGap = size === 'sm' ? 'gap-2' : size === 'lg' ? 'gap-8' : 'gap-6';
+  const cardGap = size === 'sm' ? 'gap-4' : size === 'lg' ? 'gap-8' : 'gap-6';
 
   return (
     <div className={`${projectListVariants({ size })} ${className ?? ''}`}>
@@ -125,7 +127,7 @@ export default function ProjectList({
             </Button>
           )}
 
-          <Button variant="primary" size="sm" onClick={() => navigate('/new-project')}>
+          <Button variant="primary" size="sm" onClick={() => setShowCreateWizard(true)}>
             Create
             <FiPlus />
           </Button>
@@ -190,6 +192,11 @@ export default function ProjectList({
           ))
         )}
       </div>
+
+      <CreateProjectWizard
+        isOpen={showCreateWizard}
+        onClose={() => setShowCreateWizard(false)}
+      />
     </div>
   );
 }

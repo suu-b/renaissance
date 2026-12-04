@@ -4,16 +4,17 @@ import ProjectList from '../components/common/ProjectList';
 import Typography from '../components/ui/Typography';
 import Modal from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
+import { usePreferences } from '../context/PreferencesContext';
 
 import type { ProjectObject } from '@renaissance/shared';
 import { projectsClient } from '../api';
 
 export default function Projects(): React.JSX.Element {
-  const { showToast } = useToast();
+  const { toast } = useToast();
+  const { contentSize } = usePreferences();
   const [projects, setProjects] = useState<ProjectObject[]>([]);
   const [totalProjects, setTotalProjects] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [projectsToDelete, setProjectsToDelete] = useState<string[]>([]);
 
@@ -25,7 +26,7 @@ export default function Projects(): React.JSX.Element {
         setTotalProjects(data.total);
       } catch (error) {
         console.error('Failed to fetch projects:', error);
-        setError(error instanceof Error ? error.message : 'Failed to fetch projects');
+        toast.error(error instanceof Error ? error.message : 'Failed to fetch projects');
         setProjects([]);
       } finally {
         setLoading(false);
@@ -33,7 +34,7 @@ export default function Projects(): React.JSX.Element {
     };
 
     fetchProjects();
-  }, []);
+  }, [toast]);
 
   const handleDeleteProject = async (projectId: string) => {
     try {
@@ -42,11 +43,10 @@ export default function Projects(): React.JSX.Element {
       // Remove the deleted project from the list
       setProjects((prevProjects) => prevProjects.filter((p) => p.id !== projectId));
       setTotalProjects((prev) => prev - 1);
-      showToast('Project deleted successfully', 'info');
+      toast.info('Project deleted successfully');
     } catch (error) {
       console.error('Failed to delete project:', error);
-      setError(error instanceof Error ? error.message : 'Failed to delete project');
-      showToast('Failed to delete project', 'alert');
+      toast.error(error instanceof Error ? error.message : 'Failed to delete project');
     }
   };
 
@@ -60,11 +60,10 @@ export default function Projects(): React.JSX.Element {
       // Remove the deleted projects from the list
       setProjects((prevProjects) => prevProjects.filter((p) => !projectIds.includes(p.id)));
       setTotalProjects((prev) => prev - projectIds.length);
-      showToast(`Successfully deleted ${projectIds.length} projects`, 'info');
+      toast.info(`Successfully deleted ${projectIds.length} projects`);
     } catch (error) {
       console.error('Failed to bulk delete projects:', error);
-      setError(error instanceof Error ? error.message : 'Failed to delete projects');
-      showToast('Failed to delete projects', 'alert');
+      toast.error(error instanceof Error ? error.message : 'Failed to delete projects');
     }
   };
 
@@ -86,7 +85,7 @@ export default function Projects(): React.JSX.Element {
   };
 
   return (
-    <Page variant="default">
+    <Page variant={contentSize}>
       <div className="flex flex-col gap-4">
         <div className="mb-6">
           <Typography variant="h1" className="mb-2">
@@ -94,8 +93,6 @@ export default function Projects(): React.JSX.Element {
           </Typography>
 
           <Typography variant="muted">All projects in the workspace</Typography>
-
-          {error && <div className="mt-2 text-sm text-red-600">{error}</div>}
         </div>
 
         <div className="flex-1">

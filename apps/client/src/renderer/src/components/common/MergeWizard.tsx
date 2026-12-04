@@ -1,9 +1,15 @@
-import { useState } from 'react';
-import Modal from '../ui/Modal';
-import Button from '../ui/Button';
+import { useEffect, useState } from 'react';
+import {
+  FiArrowRight,
+  FiCheckCircle,
+  FiGitBranch,
+  FiLoader,
+  FiXCircle
+} from 'react-icons/fi';
+import Wizard, { type WizardStep } from '../ui/Wizard';
 import Typography from '../ui/Typography';
 import Input from '../ui/Input';
-import { FiGitBranch, FiArrowRight, FiCheckCircle, FiLoader, FiXCircle } from 'react-icons/fi';
+import { useToast } from '../ui/Toast';
 import { branchesClient } from '../../api';
 
 type MergeWizardProps = {
@@ -12,6 +18,7 @@ type MergeWizardProps = {
   branchName: string;
   mainBranchName?: string;
   onClose: () => void;
+  onMerged?: () => void | Promise<void>;
 };
 
 export default function MergeWizard({
@@ -19,158 +26,202 @@ export default function MergeWizard({
   projectId,
   branchName,
   mainBranchName,
-  onClose
+  onClose,
+  onMerged
 }: MergeWizardProps) {
-  const [currentStep, setCurrentStep] = useState(1);
+  const { toast } = useToast();
+
+  const [activeStepId, setActiveStepId] = useState('confirm');
   const [selectedChapter, setSelectedChapter] = useState<string | null>(null);
   const [changedFiles, setChangedFiles] = useState<
     Array<{ filePath: string; chapterId: string; chapterName: string }>
   >([]);
-  const [fileDiffs, setFileDiffs] = useState<
-    Array<{ filePath: string; diff: string }>
-  >([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [fileDiffs, setFileDiffs] = useState<Array<{ filePath: string; diff: string }>>([]);
   const [mergeError, setMergeError] = useState<string | null>(null);
   const [mergeMessage, setMergeMessage] = useState('');
 
-  const fetchChangedFiles = async () => {
-    if (!projectId || !branchName || !mainBranchName) return;
+  const targetBranchName = mainBranchName || 'main';
 
-    setLoading(true);
-    setError(null);
-
-    try {
-      const result = await branchesClient.diff({
-        projectId,
-        base: mainBranchName,
-        target: branchName
-      });
-
-      const files = (result.changedFiles || []).map((filePath: any) =>
-        typeof filePath === 'string'
-          ? { filePath, chapterId: filePath.replace('.json', ''), chapterName: filePath }
-          : filePath
-      );
-      const diffs = result.diffs || [];
-
-      setChangedFiles(files);
-      setFileDiffs(diffs);
-
-      return files.length > 0;
-    } catch (err) {
-      console.error('Failed to fetch changed files:', err);
-      setError(err instanceof Error ? err.message : 'Failed to fetch changed files');
-      return false;
-    } finally {
-      setLoading(false);
+  useEffect(() => {
+    if (!isOpen) {
+      setActiveStepId('confirm');
+      setSelectedChapter(null);
+      setChangedFiles([]);
+      setFileDiffs([]);
+      setMergeError(null);
+      setMergeMessage('');
     }
-  };
-
-  const handleConfirmMerge = async () => {
-    const hasChanges = await fetchChangedFiles();
-
-    if (hasChanges) {
-      setCurrentStep(2);
-    } else {
-      // No changes to merge
-      setCurrentStep(6);
-    }
-  };
-
-  const handleStartMerge = async () => {
-    if (!projectId || !branchName || !mainBranchName) return;
-
-    setCurrentStep(3);
-    setMergeError(null);
-
-    try {
-      await branchesClient.merge({
-        projectId,
-        source: branchName,
-        target: mainBranchName,
-        message: mergeMessage || undefined
-      });
-
-      // Success - move to success step
-      setCurrentStep(4);
-    } catch (err) {
-      console.error('Failed to merge branch:', err);
-      setMergeError(err instanceof Error ? err.message : 'Failed to merge branch');
-
-      // Move to error step
-      setCurrentStep(5);
-    }
-  };
+  }, [isOpen]);
 
   const handleClose = () => {
-    setCurrentStep(1);
+    setActiveStepId('confirm');
     setSelectedChapter(null);
     setChangedFiles([]);
     setFileDiffs([]);
-    setError(null);
     setMergeError(null);
     setMergeMessage('');
     onClose();
   };
 
-  const renderStep1 = () => (
-    <div className="flex flex-col items-center py-8">
-      <div className="flex items-center gap-4 mb-8">
-        <div className="flex flex-col items-center">
-          <div className="w-20 h-20 rounded-full bg-foreground/10 border-2 border-foreground/30 flex items-center justify-center mb-2">
-            <FiGitBranch className="text-foreground text-2xl" />
-          </div>
-
-          <Typography variant="small" className="text-muted-foreground">
-            {branchName}
-          </Typography>
+  const renderDiffLine = (line: string, index: number) => {
+    if (line.startsWith('diff --git')) {
+      return (
+        <div key={index} className="text-blue-600 font-semibold py-0.5">
+          {line}
         </div>
-
-        <FiArrowRight className="text-foreground text-3xl" />
-
-        <div className="flex flex-col items-center">
-          <div className="w-20 h-20 rounded-full bg-primary/20 border-2 border-primary flex items-center justify-center mb-2">
-            <FiGitBranch className="text-primary text-2xl" />
-          </div>
-
-          <Typography variant="small" className="text-muted-foreground">
-            {mainBranchName || 'main'}
-          </Typography>
+      );
+    }
+    if (line.startsWith('index ')) {
+      return (
+        <div key={index} className="text-gray-500 py-0.5">
+          {line}
         </div>
+      );
+    }
+    if (line.startsWith('---') || line.startsWith('+++')) {
+      return (
+        <div key={index} className="text-gray-600 py-0.5">
+          {line}
+        </div>
+      );
+    }
+    if (line.startsWith('@@')) {
+      return (
+        <div key={index} className="text-purple-600 font-semibold py-0.5">
+          {line}
+        </div>
+      );
+    }
+    if (line.startsWith('+')) {
+      return (
+        <div key={index} className="text-green-600 bg-green-50 py-0.5 px-1">
+          {line}
+        </div>
+      );
+    }
+    if (line.startsWith('-')) {
+      return (
+        <div key={index} className="text-red-600 bg-red-50 py-0.5 px-1">
+          {line}
+        </div>
+      );
+    }
+    return (
+      <div key={index} className="py-0.5">
+        {line}
       </div>
+    );
+  };
 
-      <Typography variant="p" className="text-center mb-6">
-        Merge changes from <span className="font-semibold text-foreground">{branchName}</span> into{' '}
-        {mainBranchName || 'main'} branch
-      </Typography>
+  const steps: WizardStep[] = [
+    {
+      id: 'confirm',
+      title: 'Confirm branch merge',
+      description: `Compare ${branchName} against ${targetBranchName} before merging.`,
+      size: 'lg',
+      nextLabel: 'Review Changes',
+      onNext: async () => {
+        if (!projectId || !branchName || !mainBranchName) {
+          toast.error('Project or branch information is missing');
+          return false;
+        }
 
-      <Typography variant="muted" className="text-center">
-        This action will merge all changes from the branch into the {mainBranchName || 'main'}{' '}
-        branch.
-      </Typography>
-    </div>
-  );
+        try {
+          const result = await branchesClient.diff({
+            projectId,
+            base: mainBranchName,
+            target: branchName
+          });
 
-  const renderStep2 = () => (
-    <div className="py-4">
-      {loading && (
-        <div className="flex flex-col items-center py-8">
-          <FiLoader className="text-4xl text-foreground animate-spin mb-4" />
-          <Typography variant="muted">Loading changes...</Typography>
-        </div>
-      )}
+          const files = (result.changedFiles || []).map((filePath: any) =>
+            typeof filePath === 'string'
+              ? { filePath, chapterId: filePath.replace('.json', ''), chapterName: filePath }
+              : filePath
+          );
+          setChangedFiles(files);
+          setFileDiffs(result.diffs || []);
 
-      {error && (
-        <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg">
-          <Typography variant="small" className="text-red-600">
-            {error}
+          if (files.length === 0) {
+            toast.info(`No changes to merge into ${targetBranchName}`);
+            return 'no-changes';
+          }
+          return 'review';
+        } catch (err) {
+          console.error('Failed to fetch changed files:', err);
+          toast.error(err instanceof Error ? err.message : 'Failed to fetch changed files');
+          return false;
+        }
+      },
+      content: (
+        <div className="flex flex-col items-center py-4">
+          <div className="flex items-center gap-4 mb-6">
+            <div className="flex flex-col items-center">
+              <div className="w-16 h-16 rounded-full bg-foreground/10 border border-foreground/30 flex items-center justify-center mb-2">
+                <FiGitBranch className="text-foreground text-xl" />
+              </div>
+              <Typography variant="small" className="text-muted-foreground">
+                {branchName}
+              </Typography>
+            </div>
+
+            <FiArrowRight className="text-foreground text-2xl" />
+
+            <div className="flex flex-col items-center">
+              <div className="w-16 h-16 rounded-full bg-primary/20 border border-primary flex items-center justify-center mb-2">
+                <FiGitBranch className="text-foreground text-xl" />
+              </div>
+              <Typography variant="small" className="text-muted-foreground">
+                {targetBranchName}
+              </Typography>
+            </div>
+          </div>
+
+          <Typography variant="p" className="text-center mb-2">
+            Merge changes from <span className="font-semibold text-foreground">{branchName}</span>{' '}
+            into {targetBranchName} branch
+          </Typography>
+
+          <Typography variant="muted" className="text-center">
+            This action will merge all changes from the branch into {targetBranchName}.
           </Typography>
         </div>
-      )}
+      )
+    },
+    {
+      id: 'review',
+      title: 'Review changes',
+      description: 'Inspect modified files and optionally provide a merge commit message.',
+      size: 'xl',
+      nextLabel: 'Merge Changes',
+      onNext: async () => {
+        if (!projectId || !branchName || !mainBranchName) {
+          toast.error('Project or branch information is missing');
+          return false;
+        }
 
-      {!loading && !error && (
-        <>
+        setMergeError(null);
+        setActiveStepId('merging');
+
+        try {
+          await branchesClient.merge({
+            projectId,
+            source: branchName,
+            target: mainBranchName,
+            message: mergeMessage || undefined
+          });
+          await onMerged?.();
+          toast.info(`Merged ${branchName} into ${targetBranchName}`);
+          return 'success';
+        } catch (err) {
+          console.error('Failed to merge branch:', err);
+          const message = err instanceof Error ? err.message : 'Failed to merge branch';
+          setMergeError(message);
+          toast.error(message);
+          return 'error';
+        }
+      },
+      content: (
+        <div>
           <div className="mb-4 space-y-4">
             <div className="space-y-2">
               <label htmlFor="merge-message" className="block text-sm font-medium text-foreground">
@@ -181,7 +232,7 @@ export default function MergeWizard({
                 id="merge-message"
                 value={mergeMessage}
                 onChange={(e) => setMergeMessage(e.target.value)}
-                placeholder={`Default: merge ${mainBranchName || 'main'} ${branchName}`}
+                placeholder={`Default: merge ${targetBranchName} ${branchName}`}
                 className="w-full"
               />
 
@@ -190,20 +241,20 @@ export default function MergeWizard({
               </Typography>
             </div>
 
-            <div>
-              <Typography variant="muted" className="mb-2">
-                Found {changedFiles.length} files with changes:
-              </Typography>
-            </div>
+            <Typography variant="muted">
+              Found {changedFiles.length} {changedFiles.length === 1 ? 'file' : 'files'} with
+              changes:
+            </Typography>
           </div>
 
-          <div className="space-y-2 max-h-96 overflow-y-auto mb-4">
+          <div className="space-y-2 max-h-80 overflow-y-auto mb-4">
             {changedFiles.map((file) => (
               <div
                 key={file.chapterId}
                 className="border border-foreground/20 rounded-lg overflow-hidden bg-background"
               >
                 <button
+                  type="button"
                   onClick={() =>
                     setSelectedChapter(selectedChapter === file.chapterId ? null : file.chapterId)
                   }
@@ -213,16 +264,13 @@ export default function MergeWizard({
                       : 'hover:bg-foreground/5'
                   }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="flex flex-col">
-                      <Typography variant="p" className="font-medium">
-                        {file.chapterName}
-                      </Typography>
-
-                      <Typography variant="small" className="text-muted-foreground">
-                        Modified in branch
-                      </Typography>
-                    </div>
+                  <div className="flex flex-col">
+                    <Typography variant="p" className="font-medium">
+                      {file.chapterName}
+                    </Typography>
+                    <Typography variant="small" className="text-muted-foreground">
+                      Modified in branch
+                    </Typography>
                   </div>
 
                   <div
@@ -235,83 +283,22 @@ export default function MergeWizard({
                 </button>
 
                 {selectedChapter === file.chapterId && (
-                  <div className="border-t border-foreground/20 bg-foreground/[0.02]">
-                    <div className="p-4">
-                      {(() => {
-                        const diff = fileDiffs.find((d) => d.filePath === file.filePath)?.diff;
+                  <div className="border-t border-foreground/20 bg-foreground/[0.02] p-4">
+                    {(() => {
+                      const diff = fileDiffs.find((d) => d.filePath === file.filePath)?.diff;
 
-                        if (!diff) {
-                          return (
-                            <div className="text-sm text-muted-foreground">No diff available</div>
-                          );
-                        }
-
-                        const lines = diff.split('\n');
-
+                      if (!diff) {
                         return (
-                          <div className="font-mono text-sm bg-background/50 p-3 rounded border border-foreground/10 overflow-x-auto">
-                            {lines.map((line, index) => {
-                              if (line.startsWith('diff --git')) {
-                                return (
-                                  <div key={index} className="text-blue-600 font-semibold py-0.5">
-                                    {line}
-                                  </div>
-                                );
-                              }
-
-                              if (line.startsWith('index ')) {
-                                return (
-                                  <div key={index} className="text-gray-500 py-0.5">
-                                    {line}
-                                  </div>
-                                );
-                              }
-
-                              if (line.startsWith('---') || line.startsWith('+++')) {
-                                return (
-                                  <div key={index} className="text-gray-600 py-0.5">
-                                    {line}
-                                  </div>
-                                );
-                              }
-
-                              if (line.startsWith('@@')) {
-                                return (
-                                  <div key={index} className="text-purple-600 font-semibold py-0.5">
-                                    {line}
-                                  </div>
-                                );
-                              }
-
-                              if (line.startsWith('+')) {
-                                return (
-                                  <div
-                                    key={index}
-                                    className="text-green-600 bg-green-50 py-0.5 px-1"
-                                  >
-                                    {line}
-                                  </div>
-                                );
-                              }
-
-                              if (line.startsWith('-')) {
-                                return (
-                                  <div key={index} className="text-red-600 bg-red-50 py-0.5 px-1">
-                                    {line}
-                                  </div>
-                                );
-                              }
-
-                              return (
-                                <div key={index} className="py-0.5">
-                                  {line}
-                                </div>
-                              );
-                            })}
-                          </div>
+                          <div className="text-sm text-muted-foreground">No diff available</div>
                         );
-                      })()}
-                    </div>
+                      }
+
+                      return (
+                        <div className="font-mono text-sm bg-background/50 p-3 rounded border border-foreground/10 overflow-x-auto">
+                          {diff.split('\n').map(renderDiffLine)}
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
               </div>
@@ -321,200 +308,141 @@ export default function MergeWizard({
           <Typography variant="small" className="text-foreground font-semibold">
             This action is not reversible
           </Typography>
-
-          <Typography variant="muted" className="mb-4">
+          <Typography variant="muted">
             Please review all changes before continuing.
           </Typography>
-        </>
-      )}
-    </div>
-  );
-
-  const renderStep3 = () => (
-    <div className="flex flex-col items-center py-8">
-      <FiLoader className="text-4xl text-foreground animate-spin mb-4" />
-
-      <Typography variant="h3" className="mb-2">
-        Merging Changes
-      </Typography>
-
-      <Typography variant="muted">Please wait while we merge the changes...</Typography>
-
-      <div className="w-full bg-foreground/10 rounded-full h-2 mt-6">
-        <div
-          className="bg-foreground h-2 rounded-full transition-all duration-1000 animate-pulse"
-          style={{ width: '70%' }}
-        />
-      </div>
-    </div>
-  );
-
-  const renderStep4 = () => (
-    <div className="flex flex-col items-center py-8">
-      <div className="w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center mb-4">
-        <FiCheckCircle className="text-foreground text-3xl" />
-      </div>
-
-      <Typography variant="h3" className="mb-2">
-        Merge Successful
-      </Typography>
-
-      <Typography variant="p" className="text-center mb-6">
-        Changes from <span className="font-semibold">{branchName}</span> have been successfully
-        merged into {mainBranchName || 'main'}.
-      </Typography>
-
-      <Typography variant="muted" className="text-center">
-        {changedFiles.length} files were updated in the process.
-      </Typography>
-    </div>
-  );
-
-  const renderStep5 = () => (
-    <div className="flex flex-col items-center py-8">
-      <div className="w-16 h-16 rounded-full bg-red-20 flex items-center justify-center mb-4">
-        <FiXCircle className="text-red-600 text-3xl" />
-      </div>
-
-      <Typography variant="h3" className="mb-2 text-red-600">
-        Merge Failed
-      </Typography>
-
-      <Typography variant="p" className="text-center mb-6">
-        Failed to merge <span className="font-semibold">{branchName}</span> into{' '}
-        {mainBranchName || 'main'}.
-      </Typography>
-
-      {mergeError && (
-        <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-lg max-w-md">
-          <Typography variant="small" className="text-red-600">
-            {mergeError}
+        </div>
+      )
+    },
+    {
+      id: 'merging',
+      title: 'Merging changes',
+      size: 'sm',
+      isAuxiliary: true,
+      hideStepHeader: true,
+      hideCancel: true,
+      hideBack: true,
+      hideNext: true,
+      content: (
+        <div className="flex flex-col items-center py-8">
+          <FiLoader className="text-4xl text-foreground animate-spin mb-4" />
+          <Typography variant="h3" className="mb-2">
+            Merging Changes
+          </Typography>
+          <Typography variant="muted">Please wait while we merge the changes...</Typography>
+        </div>
+      )
+    },
+    {
+      id: 'success',
+      title: 'Merge successful',
+      size: 'md',
+      isAuxiliary: true,
+      hideStepHeader: true,
+      hideCancel: true,
+      hideBack: true,
+      nextLabel: 'Close',
+      onNext: () => {
+        handleClose();
+        return false;
+      },
+      content: (
+        <div className="flex flex-col items-center py-6">
+          <div className="w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center mb-4">
+            <FiCheckCircle className="text-foreground text-3xl" />
+          </div>
+          <Typography variant="h3" className="mb-2">
+            Merge Successful
+          </Typography>
+          <Typography variant="p" className="text-center mb-4">
+            Changes from <span className="font-semibold">{branchName}</span> have been successfully
+            merged into {targetBranchName}.
+          </Typography>
+          <Typography variant="muted" className="text-center">
+            {changedFiles.length} {changedFiles.length === 1 ? 'file was' : 'files were'} updated in
+            the process.
           </Typography>
         </div>
-      )}
-
-      <Typography variant="muted" className="text-center">
-        Please try again or contact support if the issue persists.
-      </Typography>
-    </div>
-  );
-
-  const renderStep6 = () => (
-    <div className="flex flex-col items-center py-8">
-      <div className="w-16 h-16 rounded-full bg-foreground/10 flex items-center justify-center mb-4">
-        <FiCheckCircle className="text-foreground text-3xl" />
-      </div>
-
-      <Typography variant="h3" className="mb-2">
-        No Changes to Merge
-      </Typography>
-
-      <Typography variant="p" className="text-center mb-6">
-        There are no changes in <span className="font-semibold">{branchName}</span> that need to be
-        merged into {mainBranchName || 'main'}.
-      </Typography>
-
-      <Typography variant="muted" className="text-center">
-        The branches are already up to date with respect to the changes introduced by {branchName}.
-      </Typography>
-    </div>
-  );
-
-  const getModalTitle = () => {
-    switch (currentStep) {
-      case 1:
-        return 'Merge Branch';
-      case 2:
-        return 'Review Changes';
-      case 3:
-        return 'Merging...';
-      case 4:
-        return 'Success';
-      case 5:
-        return 'Merge Failed';
-      case 6:
-        return 'No Changes';
-      default:
-        return 'Merge Branch';
+      )
+    },
+    {
+      id: 'error',
+      title: 'Merge failed',
+      size: 'md',
+      isAuxiliary: true,
+      hideStepHeader: true,
+      hideCancel: true,
+      hideBack: true,
+      nextLabel: 'Close',
+      onNext: () => {
+        handleClose();
+        return false;
+      },
+      content: (
+        <div className="flex flex-col items-center py-6">
+          <div className="w-16 h-16 rounded-full bg-foreground/10 flex items-center justify-center mb-4">
+            <FiXCircle className="text-foreground text-3xl" />
+          </div>
+          <Typography variant="h3" className="mb-2">
+            Merge Failed
+          </Typography>
+          <Typography variant="p" className="text-center mb-2">
+            Failed to merge <span className="font-semibold">{branchName}</span> into{' '}
+            {targetBranchName}.
+          </Typography>
+          {mergeError && (
+            <Typography variant="muted" className="text-center mb-3 max-w-md">
+              {mergeError}
+            </Typography>
+          )}
+          <Typography variant="muted" className="text-center">
+            Please try again or contact support if the issue persists.
+          </Typography>
+        </div>
+      )
+    },
+    {
+      id: 'no-changes',
+      title: 'No changes to merge',
+      size: 'md',
+      isAuxiliary: true,
+      hideStepHeader: true,
+      hideCancel: true,
+      hideBack: true,
+      nextLabel: 'Close',
+      onNext: () => {
+        handleClose();
+        return false;
+      },
+      content: (
+        <div className="flex flex-col items-center py-6">
+          <div className="w-16 h-16 rounded-full bg-foreground/10 flex items-center justify-center mb-4">
+            <FiCheckCircle className="text-foreground text-3xl" />
+          </div>
+          <Typography variant="h3" className="mb-2">
+            No Changes to Merge
+          </Typography>
+          <Typography variant="p" className="text-center mb-4">
+            There are no changes in <span className="font-semibold">{branchName}</span> that need to
+            be merged into {targetBranchName}.
+          </Typography>
+          <Typography variant="muted" className="text-center">
+            The branches are already up to date with respect to the changes introduced by{' '}
+            {branchName}.
+          </Typography>
+        </div>
+      )
     }
-  };
-
-  const getOnConfirm = () => {
-    switch (currentStep) {
-      case 1:
-        return handleConfirmMerge;
-      case 2:
-        return handleStartMerge;
-      case 3:
-        return () => {};
-      case 4:
-        return handleClose;
-      case 5:
-        return handleClose;
-      case 6:
-        return handleClose;
-      default:
-        return () => {};
-    }
-  };
-
-  const getOnCancel = () => {
-    switch (currentStep) {
-      case 3:
-        return () => {};
-      default:
-        return handleClose;
-    }
-  };
-
-  const getShowButtons = () => {
-    return currentStep !== 3;
-  };
-
-  const getConfirmButtonText = () => {
-    switch (currentStep) {
-      case 1:
-        return 'Review Changes';
-      case 2:
-        return 'Continue';
-      case 4:
-        return 'Close';
-      case 5:
-        return 'Close';
-      case 6:
-        return 'Close';
-      default:
-        return 'Confirm';
-    }
-  };
+  ];
 
   return (
-    <Modal
+    <Wizard
       isOpen={isOpen}
-      title={getModalTitle()}
-      onConfirm={getOnConfirm()}
-      onCancel={getOnCancel()}
-      maxWidth={currentStep === 3 ? 'max-w-lg' : 'max-w-5xl'}
-      showDefaultButtons={false}
-    >
-      {currentStep === 1 && renderStep1()}
-      {currentStep === 2 && renderStep2()}
-      {currentStep === 3 && renderStep3()}
-      {currentStep === 4 && renderStep4()}
-      {currentStep === 5 && renderStep5()}
-      {currentStep === 6 && renderStep6()}
-
-      {getShowButtons() && (
-        <div className="flex justify-end gap-3 mt-6">
-          <Button variant="secondary" size="sm" onClick={getOnCancel()}>
-            Cancel
-          </Button>
-
-          <Button variant="primary" size="sm" onClick={getOnConfirm()}>
-            {getConfirmButtonText()}
-          </Button>
-        </div>
-      )}
-    </Modal>
+      title="Merge Branch"
+      steps={steps}
+      activeStepId={activeStepId}
+      onStepChange={setActiveStepId}
+      onClose={handleClose}
+    />
   );
 }

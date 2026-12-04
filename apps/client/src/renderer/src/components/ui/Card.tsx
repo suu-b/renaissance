@@ -3,13 +3,13 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import Typography from './Typography';
 import { FiUser } from 'react-icons/fi';
 
-const cardVariants = cva('border border-foreground/20 rounded-lg', {
+const cardVariants = cva('border-t border-foreground/20 transition-colors group', {
   variants: {
     size: {
-      xsm: 'p-3 border-0 hover:bg-foreground/5 text-foreground/80 hover:text-foreground cursor-pointer transition-colors group',
-      sm: 'p-4',
-      md: 'p-6',
-      lg: 'p-8'
+      xsm: 'py-3 px-4 border-0 text-foreground/80 hover:text-foreground cursor-pointer',
+      sm: 'py-5 px-6',
+      md: 'py-7 px-8',
+      lg: 'py-9 px-10'
     }
   },
   defaultVariants: {
@@ -80,7 +80,7 @@ export default function Card({
         )}
       </div>
 
-      {button && <div className="mt-4 flex justify-end">{button}</div>}
+      {button && <div className="mt-5 flex justify-end">{button}</div>}
 
       {children}
     </div>

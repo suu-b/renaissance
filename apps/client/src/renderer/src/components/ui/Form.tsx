@@ -8,8 +8,10 @@ import Select from './Select';
 import Textarea from './Textarea';
 import Button from './Button';
 import FormMessage from './FormMessage';
+import { useToast } from './Toast';
 
 export default function Form() {
+  const { toast } = useToast();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -18,7 +20,6 @@ export default function Form() {
     message: ''
   });
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
   const [success, setSuccess] = useState(false);
 
   const handleChange = (
@@ -32,12 +33,11 @@ export default function Form() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
     setIsLoading(true);
 
     // Basic validation
     if (formData.message.length < 10) {
-      setError('Please provide more details in your message (at least 10 characters)');
+      toast.alert('Please provide more details in your message (at least 10 characters)');
       setIsLoading(false);
       return;
     }
@@ -46,9 +46,10 @@ export default function Form() {
       // Simulate API call
       await new Promise((resolve) => setTimeout(resolve, 1500));
 
+      toast.info('Feedback submitted. Thank you!');
       setSuccess(true);
-    } catch (err) {
-      setError('Failed to submit feedback. Please try again.');
+    } catch {
+      toast.error('Failed to submit feedback. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -144,8 +145,6 @@ export default function Form() {
                 required
               />
             </FormField>
-
-            {error && <FormMessage variant="error">{error}</FormMessage>}
 
             <Button type="submit" disabled={isLoading} className="px-5 py-3 text-xs mt-2">
               {isLoading ? 'Submitting...' : 'Submit Feedback'} <FiArrowUpRight size={15} />

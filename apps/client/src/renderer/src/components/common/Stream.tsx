@@ -1,6 +1,6 @@
 import React from 'react';
 import Typography from '../ui/Typography';
-import { FiGitCommit } from 'react-icons/fi';
+import { FiChevronRight } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 import type { GitCommit } from '@renaissance/shared';
 
@@ -29,64 +29,90 @@ export default function Stream({
 
   const handleCommitClick = (hash: string) => {
     if (!projectId) return;
-
     navigate(`/project/${projectId}/diff/${hash}`);
   };
 
+  const items: Array<{ key: string; message: string; hash?: string }> =
+    history && history.length > 0
+      ? history.map((commit) => ({
+        key: commit.hash,
+        message: commit.message,
+        hash: commit.hash
+      }))
+      : contributions && contributions.length > 0
+        ? contributions.map((c) => ({
+          key: String(c.id),
+          message: c.message
+        }))
+        : [];
+
   return (
-    <div className={`border border-foreground/20 rounded-lg p-4 ${className ?? ''}`}>
-      <Typography variant="h4" className="mb-4">
+    <div className={`pt-5 ${className ?? ''}`}>
+      <Typography variant="h4" className="mb-5">
         Stream
       </Typography>
 
-      <div className="flex flex-col gap-1 overflow-y-auto max-h-96">
-        {history && history.length > 0 ? (
-          history.map((commit) => (
-            <div
-              key={commit.hash}
-              onClick={() => handleCommitClick(commit.hash)}
-              className={`flex items-start gap-3 p-3 rounded-lg transition-colors ${
-                projectId ? 'cursor-pointer hover:bg-foreground/5' : ''
-              }`}
-            >
-              <div className="w-8 h-8 rounded-full bg-foreground/10 flex items-center justify-center shrink-0">
-                <FiGitCommit className="text-foreground/50 text-sm" />
-              </div>
+      {items.length > 0 ? (
+        <div className="max-h-96 overflow-y-auto pr-2">
+          {items.map((item, index) => {
+            const isLatest = index === 0;
+            const isLast = index === items.length - 1;
+            const isClickable = Boolean(projectId && item.hash);
 
-              <div className="min-w-0">
-                <Typography variant="muted" className="text-foreground/90 leading-snug">
-                  {commit.message}
-                </Typography>
+            return (
+              <div
+                key={item.key}
+                onClick={() => item.hash && handleCommitClick(item.hash)}
+                className={`group relative pl-6 ${isLast ? 'pb-1' : 'pb-5'} ${isClickable ? 'cursor-pointer' : ''
+                  }`}
+              >
+                {!isLast && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute left-[3.5px] top-3 bottom-0 w-px bg-foreground/15"
+                  />
+                )}
 
-                <Typography variant="small" className="text-muted-foreground font-mono mt-1">
-                  {commit.hash.slice(0, 7)}
-                </Typography>
-              </div>
-            </div>
-          ))
-        ) : contributions && contributions.length > 0 ? (
-          contributions.map((contribution) => (
-            <div
-              key={contribution.id}
-              className="flex items-start gap-3 p-2 rounded-lg hover:bg-foreground/5 transition-colors"
-            >
-              <div className="w-8 h-8 rounded-full bg-foreground/10 flex items-center justify-center shrink-0">
-                <FiGitCommit className="text-foreground/50 text-sm" />
-              </div>
+                <span
+                  aria-hidden="true"
+                  className={`absolute left-0 top-1.5 h-2 w-2 rounded-full transition-colors ${isLatest
+                    ? 'bg-foreground'
+                    : 'border border-foreground/45 bg-background group-hover:border-foreground group-hover:bg-foreground/20'
+                    }`}
+                />
 
-              <div className="min-w-0">
-                <Typography variant="p" className="leading-snug">
-                  {contribution.message}
-                </Typography>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <Typography
+                      variant="muted"
+                      className="text-sm font-medium text-foreground/80 group-hover:text-foreground transition-colors leading-snug line-clamp-2"
+                    >
+                      {item.message}
+                    </Typography>
+
+                    {item.hash && (
+                      <Typography
+                        variant="small"
+                        className="text-[11px] font-mono text-foreground/45 group-hover:text-foreground/70 transition-colors mt-1"
+                      >
+                        {item.hash.slice(0, 7)}
+                      </Typography>
+                    )}
+                  </div>
+
+                  {isClickable && (
+                    <FiChevronRight className="mt-0.5 shrink-0 text-sm text-foreground/50 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all" />
+                  )}
+                </div>
               </div>
-            </div>
-          ))
-        ) : (
-          <Typography variant="p" className="text-muted-foreground text-center py-4">
-            No activity yet
-          </Typography>
-        )}
-      </div>
+            );
+          })}
+        </div>
+      ) : (
+        <Typography variant="muted" className="text-foreground/50 py-2">
+          No activity yet
+        </Typography>
+      )}
     </div>
   );
 }

@@ -18,7 +18,7 @@ export const WorkspaceHierarchySchema = z.object({
 export type WorkspaceHierarchy = z.infer<typeof WorkspaceHierarchySchema>;
 
 export const CreateUserInputSchema = z.object({
-  id: z.uuid().optional(),
+  id: z.string().min(1).optional(),
   displayName: z.string().min(1),
 });
 
@@ -34,7 +34,7 @@ export type UpdateUserDisplayNameInput = z.infer<
 
 export const CreateWorkspaceInputSchema = z.object({
   id: z.string().min(1).optional(),
-  userId: z.uuid(),
+  userId: z.string().min(1),
   name: z.string().min(1),
 });
 

@@ -5,8 +5,6 @@ import { FiLayout, FiFolder, FiGrid } from 'react-icons/fi';
 
 import Welcome from './pages/Welcome';
 import Dashboard from './pages/Dashboard';
-import NewProject from './pages/NewProject';
-import NewChapter from './pages/NewChapter';
 import CommitDiff from './pages/CommitDiff';
 
 import TopBar from './components/common/TopBar';
@@ -81,19 +79,11 @@ function AppContent({
       setBreadcrumbs([{ label: 'Dashboard' }]);
     } else if (path === '/projects' || path === '/my-projects') {
       setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Projects' }]);
-    } else if (path === '/new-project') {
-      setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'New Project' }]);
     } else if (path.startsWith('/project/')) {
       const segments = path.split('/').filter(Boolean);
       const projectId = segments[1];
 
-      if (segments.length > 2 && segments[2] === 'new-chapter') {
-        setBreadcrumbs([
-          { label: 'Dashboard', path: '/dashboard' },
-          { label: 'Project', path: `/project/${projectId}` },
-          { label: 'New Chapter' }
-        ]);
-      } else if (segments.length > 2 && segments[2] === 'chapter') {
+      if (segments.length > 2 && segments[2] === 'chapter') {
         setBreadcrumbs([
           { label: 'Dashboard', path: '/dashboard' },
           { label: 'Project', path: `/project/${projectId}` },
@@ -134,12 +124,10 @@ function AppContent({
           <Routes>
             <Route path="/" element={<Welcome />} />
             <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/new-project" element={<NewProject />} />
             <Route path="/projects" element={<Projects />} />
             <Route path="/my-projects" element={<Projects />} />
             <Route path="/project/:projectId" element={<ProjectLayout />}>
               <Route index element={<Project />} />
-              <Route path="new-chapter" element={<NewChapter />} />
               <Route path="chapter/:chapterId" element={<Chapter />} />
               <Route path="diff/:hash" element={<CommitDiff />} />
             </Route>

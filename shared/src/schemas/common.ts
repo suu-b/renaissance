@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const UserSchema = z.object({
-  id: z.uuid(),
+  id: z.string(),
   displayName: z.string(),
   createdAt: z.coerce.date(),
 });

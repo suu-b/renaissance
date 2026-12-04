@@ -8,6 +8,7 @@ import { useAuth } from '../context/AuthContext';
 import Page from '../components/layout/Page';
 import Button from '../components/ui/Button';
 import Typography from '../components/ui/Typography';
+import { useToast } from '../components/ui/Toast';
 
 interface UserOption {
   id: string;
@@ -32,13 +33,13 @@ interface StartupSummary {
 export default function Welcome(): React.JSX.Element {
   const { setWorkspacePath } = useWorkspace();
   const { setUser } = useAuth();
+  const { toast } = useToast();
   const navigate = useNavigate();
 
   const [status, setStatus] = useState<
     'idle' | 'running' | 'prompt_user' | 'prompt_workspace' | 'ready' | 'error'
   >('idle');
   const [statusMessage, setStatusMessage] = useState<string>('Getting your space ready...');
-  const [errorMessage, setErrorMessage] = useState<string>('');
 
   const [userOptions, setUserOptions] = useState<UserOption[]>([]);
   const [workspaceOptions, setWorkspaceOptions] = useState<WorkspaceOption[]>([]);
@@ -68,7 +69,6 @@ export default function Welcome(): React.JSX.Element {
   const handleStart = async () => {
     setStatus('running');
     setStatusMessage('Opening Renaissance...');
-    setErrorMessage('');
 
     try {
       const result = await window.api.startUp();
@@ -91,9 +91,7 @@ export default function Welcome(): React.JSX.Element {
     } catch (error) {
       console.error('Startup failed:', error);
       setStatus('error');
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Unable to start. Please try again.'
-      );
+      toast.error(error instanceof Error ? error.message : 'Unable to start. Please try again.');
     }
   };
 
@@ -252,9 +250,9 @@ export default function Welcome(): React.JSX.Element {
         )}
 
         {status === 'error' && (
-          <div className="flex flex-col items-center gap-4 mt-4 text-center">
-            <Typography variant="muted" className="text-red-400 text-sm">
-              {errorMessage}
+          <div className="flex flex-col items-start gap-4 mt-6">
+            <Typography variant="muted" className="text-sm">
+              Startup could not complete. Please retry when ready.
             </Typography>
             <Button variant="secondary" size="sm" onClick={handleStart}>
               Try Again

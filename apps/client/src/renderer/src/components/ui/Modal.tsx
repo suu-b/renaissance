@@ -1,13 +1,15 @@
+import { createPortal } from 'react-dom';
 import Button from './Button';
 import Typography from './Typography';
 
 type ModalProps = {
   isOpen: boolean;
-  title: string;
+  title?: string;
   content?: string;
-  onConfirm: () => void;
+  onConfirm?: () => void;
   onCancel?: () => void;
   className?: string;
+  contentClassName?: string;
   children?: React.ReactNode;
   maxWidth?: string;
   showDefaultButtons?: boolean;
@@ -20,25 +22,28 @@ export default function Modal({
   onCancel,
   isOpen,
   className,
+  contentClassName,
   children,
   maxWidth,
   showDefaultButtons = true
 }: ModalProps) {
   if (!isOpen) return null;
 
-  return (
+  const modalContent = (
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center pointer-events-auto ${className ?? ''} transition-opacity duration-300`}
+      className={`fixed inset-0 z-50 flex items-center justify-center pointer-events-auto ${className ?? ''}`}
     >
-      <div className="absolute inset-0 bg-foreground/50 backdrop-blur-sm" onClick={onCancel} />
+      <div className="absolute inset-0 bg-foreground/45" onClick={onCancel} />
       <div
-        className={`relative bg-background border border-foreground/20 rounded-lg p-6 w-full mx-4 shadow-xl ${maxWidth || 'max-w-md'}`}
+        className={`relative transform-gpu bg-background border border-foreground/15 rounded-lg w-full mx-6 shadow-xl transition-[max-width] duration-300 ease-out ${contentClassName ?? 'p-6'} ${maxWidth || 'max-w-md'}`}
       >
-        <Typography variant="h3" className="mb-4">
-          {title}
-        </Typography>
+        {title && (
+          <Typography variant="h3" className="mb-4">
+            {title}
+          </Typography>
+        )}
         {children ? (
-          <div className="mb-6">{children}</div>
+          <div className={showDefaultButtons ? 'mb-6' : ''}>{children}</div>
         ) : (
           <Typography variant="p" className="text-muted-foreground mb-6">
             {content}
@@ -57,4 +62,6 @@ export default function Modal({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 }

@@ -15,6 +15,7 @@ import {
   type GitCommit
 } from '@renaissance/shared';
 import { branchesClient, chaptersClient, projectsClient } from '@renderer/api';
+import { useToast } from '@renderer/components/ui/Toast';
 
 type ProjectContextValue = {
   project: ProjectObject | null;
@@ -27,11 +28,6 @@ type ProjectContextValue = {
   chaptersLoading: boolean;
   historyLoading: boolean;
   branchesLoading: boolean;
-
-  projectError: string | null;
-  chaptersError: string | null;
-  historyError: string | null;
-  branchesError: string | null;
 
   fetchProject: () => Promise<void>;
   fetchChapters: (branchId?: string) => Promise<void>;
@@ -63,6 +59,8 @@ type ProjectProviderProps = {
 };
 
 export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
+  const { toast } = useToast();
+
   const [project, setProject] = useState<ProjectObject | null>(null);
   const [chapters, setChapters] = useState<ChapterObject[]>([]);
   const [history, setHistory] = useState<GitCommit[]>([]);
@@ -73,11 +71,6 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
   const [chaptersLoading, setChaptersLoading] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [branchesLoading, setBranchesLoading] = useState(false);
-
-  const [projectError, setProjectError] = useState<string | null>(null);
-  const [chaptersError, setChaptersError] = useState<string | null>(null);
-  const [historyError, setHistoryError] = useState<string | null>(null);
-  const [branchesError, setBranchesError] = useState<string | null>(null);
 
   // Keep a ref to currentBranch so callbacks don't need currentBranch as a dependency,
   // preventing function recreation and cascade re-fetches when switching branches.
@@ -92,19 +85,18 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
       if (!projectId) return;
 
       setChaptersLoading(true);
-      setChaptersError(null);
 
       try {
         const chapterList = await chaptersClient.list(projectId);
         setChapters(chapterList);
       } catch (err) {
         console.error('Failed to fetch chapters:', err);
-        setChaptersError(err instanceof Error ? err.message : 'Failed to load chapters');
+        toast.error(err instanceof Error ? err.message : 'Failed to load chapters');
       } finally {
         setChaptersLoading(false);
       }
     },
-    [projectId]
+    [projectId, toast]
   );
 
   /*
@@ -116,7 +108,6 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
 
       const targetBranchId = branchId || currentBranchRef.current || undefined;
       setHistoryLoading(true);
-      setHistoryError(null);
 
       try {
         const commits = await projectsClient.getHistory(projectId, {
@@ -126,19 +117,18 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
         setHistory(commits);
       } catch (err) {
         console.error('Failed to fetch history:', err);
-        setHistoryError(err instanceof Error ? err.message : 'Failed to load history');
+        toast.error(err instanceof Error ? err.message : 'Failed to load history');
       } finally {
         setHistoryLoading(false);
       }
     },
-    [projectId]
+    [projectId, toast]
   );
 
   const fetchProject = useCallback(async () => {
     if (!projectId) return;
 
     setProjectLoading(true);
-    setProjectError(null);
 
     try {
       const projectData = await projectsClient.getById(projectId);
@@ -160,28 +150,27 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
       }
     } catch (err) {
       console.error('Failed to fetch project:', err);
-      setProjectError(err instanceof Error ? err.message : 'Failed to load project');
+      toast.error(err instanceof Error ? err.message : 'Failed to load project');
     } finally {
       setProjectLoading(false);
     }
-  }, [projectId, fetchChapters, fetchHistory]);
+  }, [projectId, fetchChapters, fetchHistory, toast]);
 
   const fetchBranches = useCallback(async () => {
     if (!projectId) return;
 
     setBranchesLoading(true);
-    setBranchesError(null);
 
     try {
       const branchList = await branchesClient.list(projectId);
       setBranches(branchList);
     } catch (err) {
       console.error('Failed to fetch branches:', err);
-      setBranchesError(err instanceof Error ? err.message : 'Failed to load branches');
+      toast.error(err instanceof Error ? err.message : 'Failed to load branches');
     } finally {
       setBranchesLoading(false);
     }
-  }, [projectId]);
+  }, [projectId, toast]);
 
   useEffect(() => {
     if (projectId) {
@@ -350,11 +339,6 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
       historyLoading,
       branchesLoading,
 
-      projectError,
-      chaptersError,
-      historyError,
-      branchesError,
-
       fetchProject,
       fetchChapters,
       fetchHistory,
@@ -387,11 +371,6 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
       chaptersLoading,
       historyLoading,
       branchesLoading,
-
-      projectError,
-      chaptersError,
-      historyError,
-      branchesError,
 
       fetchProject,
       fetchChapters,

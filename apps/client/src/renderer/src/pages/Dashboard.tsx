@@ -15,13 +15,12 @@ import type { ProjectObject } from '@renaissance/shared';
 import { projectsClient } from '../api';
 
 export default function Dashboard(): React.JSX.Element {
-  const { showToast } = useToast();
+  const { toast } = useToast();
   const { user } = useAuth();
   const { contentSize } = usePreferences();
   const [projects, setProjects] = useState<ProjectObject[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [error, setError] = useState<string | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [projectsToDelete, setProjectsToDelete] = useState<string[]>([]);
 
@@ -29,11 +28,10 @@ export default function Dashboard(): React.JSX.Element {
     const fetchProjects = async () => {
       try {
         const data = await projectsClient.list();
-        console.log('Data:', data);
         setProjects(data.projects);
       } catch (error) {
         console.error('Failed to fetch projects:', error);
-        setError(error instanceof Error ? error.message : 'Failed to fetch projects');
+        toast.error(error instanceof Error ? error.message : 'Failed to fetch projects');
         setProjects([]);
       } finally {
         setLoading(false);
@@ -41,7 +39,7 @@ export default function Dashboard(): React.JSX.Element {
     };
 
     fetchProjects();
-  }, []);
+  }, [toast]);
 
   const handleBulkDeleteProjects = async (projectIds: string[]) => {
     try {
@@ -49,11 +47,10 @@ export default function Dashboard(): React.JSX.Element {
         await projectsClient.delete(projectId);
       }
       setProjects((prevProjects) => prevProjects.filter((p) => !projectIds.includes(p.id)));
-      showToast(`Successfully deleted ${projectIds.length} projects`, 'info');
+      toast.info(`Successfully deleted ${projectIds.length} projects`);
     } catch (error) {
       console.error('Failed to bulk delete projects:', error);
-      setError(error instanceof Error ? error.message : 'Failed to delete projects');
-      showToast('Failed to delete projects', 'alert');
+      toast.error(error instanceof Error ? error.message : 'Failed to delete projects');
     }
   };
 
@@ -100,8 +97,6 @@ export default function Dashboard(): React.JSX.Element {
         onChange={(e) => setSearchTerm(e.target.value)}
         className="my-5"
       />
-
-      {error && <div className="mb-4 text-sm text-red-600">{error}</div>}
 
       {loading ? (
         <div className="my-5 flex items-center justify-center py-8">

@@ -3,6 +3,8 @@ import { useParams } from 'react-router-dom';
 import Page from '@renderer/components/layout/Page';
 import BackLink from '@renderer/components/ui/BackLink';
 import Typography from '@renderer/components/ui/Typography';
+import { usePreferences } from '@renderer/context/PreferencesContext';
+import { useToast } from '@renderer/components/ui/Toast';
 import { chaptersClient } from '@renderer/api';
 
 type CommitDiffData = {
@@ -16,21 +18,21 @@ export default function CommitDiff() {
     projectId: string;
     hash: string;
   }>();
+  const { contentSize } = usePreferences();
+  const { toast } = useToast();
 
   const [diffData, setDiffData] = useState<CommitDiffData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const fetchDiff = async () => {
       if (!projectId || !hash) {
-        setError('Missing required parameters');
+        toast.error('Missing required parameters');
         setLoading(false);
         return;
       }
 
       setLoading(true);
-      setError(null);
 
       try {
         const result = await chaptersClient.getDiff(projectId, hash);
@@ -46,14 +48,14 @@ export default function CommitDiff() {
         });
       } catch (error) {
         console.error('Failed to fetch commit diff:', error);
-        setError(error instanceof Error ? error.message : 'Failed to load commit diff');
+        toast.error(error instanceof Error ? error.message : 'Failed to load commit diff');
       } finally {
         setLoading(false);
       }
     };
 
     fetchDiff();
-  }, [projectId, hash]);
+  }, [projectId, hash, toast]);
 
   const parseDiff = (diff: string) => {
     const lines = diff.split('\n');
@@ -80,9 +82,9 @@ export default function CommitDiff() {
   };
 
   return (
-    <Page variant="default" className="mx-auto max-w-4xl">
+    <Page variant={contentSize}>
       <div className="mb-6">
-        <BackLink fallbackPath={`/project/${projectId}}`} />
+        <BackLink fallbackPath={`/project/${projectId}`} />
       </div>
 
       <div className="mb-6">
@@ -98,13 +100,11 @@ export default function CommitDiff() {
         <div className="py-10 text-center text-muted-foreground">Loading milestone diff...</div>
       )}
 
-      {error && (
-        <div className="mb-4 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
-          {error}
-        </div>
+      {!loading && !diffData && (
+        <div className="py-10 text-center text-muted-foreground">No diff data available.</div>
       )}
 
-      {!loading && !error && diffData && (
+      {!loading && diffData && (
         <div className="space-y-4">
           <div className="rounded-lg border border-foreground/15 bg-background overflow-hidden">
             <div className="border-b border-foreground/10 bg-muted/30 px-4 py-3">
