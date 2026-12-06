@@ -3,12 +3,13 @@ import { ReactNode } from 'react';
 // Types
 export type UserProfile = {
   id: string;
-  username: string;
   name: string;
-  email: string;
-  location: string;
-  projectCount: number;
+  username?: string;
+  email?: string;
+  location?: string;
+  projectCount?: number;
   avatar?: string;
+  createdAt?: string | Date;
 };
 
 export type AuthContextType = {

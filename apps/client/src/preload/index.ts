@@ -32,7 +32,7 @@ if (process.contextIsolated) {
       submitUserChoice: (userId: string) => {
         ipcRenderer.send('onboarding:user-selected', userId);
       },
-      submitWorkspaceChoice: (workspace: { id: string; name: string }) => {
+      submitWorkspaceChoice: (workspace: { id: string; name: string; path: string }) => {
         ipcRenderer.send('onboarding:workspace-selected', workspace);
       },
       notifyRendererReady: () => {
@@ -72,7 +72,7 @@ if (process.contextIsolated) {
     submitUserChoice: (userId: string) => {
       ipcRenderer.send('onboarding:user-selected', userId);
     },
-    submitWorkspaceChoice: (workspace: { id: string; name: string }) => {
+    submitWorkspaceChoice: (workspace: { id: string; name: string; path: string }) => {
       ipcRenderer.send('onboarding:workspace-selected', workspace);
     },
     notifyRendererReady: () => {

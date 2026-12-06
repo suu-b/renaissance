@@ -1,6 +1,6 @@
 import { FastifyInstance } from "fastify";
 import { ZodTypeProvider } from "fastify-type-provider-zod";
-import fs from "node:fs";
+import { promises as fs } from "node:fs";
 import path from "node:path";
 import {
   CARResponses,
@@ -12,11 +12,13 @@ import {
   ReconciledWorkspaceItemObject,
 } from "@renaissance/shared";
 import { resolveCurrentUser } from "../../utils/resolveCurrentUser.js";
+import { buildWorkspacePath } from "../../utils/workspacePaths.js";
 import {
   WorkspaceParamsSchema,
   WorkspaceQuerySchema,
   WorkspaceReconcileQuerySchema,
 } from "./types.js";
+import { randomUUID } from "crypto";
 
 export async function workspaceRouter(app: FastifyInstance) {
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
@@ -46,15 +48,13 @@ export async function workspaceRouter(app: FastifyInstance) {
         const userId = resolveUserId(request.query.user_id);
         const baseDir = app.config.WORKSPACE_PATH;
 
-        if (!fs.existsSync(baseDir)) {
-          fs.mkdirSync(baseDir, { recursive: true });
-        }
+        await fs.mkdir(baseDir, { recursive: true });
 
         const dbWorkspaces =
           app.indexingService.workspacesIndex.getWorkspacesByUserId(userId);
         const dbWorkspaceMap = new Map(dbWorkspaces.map((ws) => [ws.name, ws]));
 
-        const diskEntries = fs.readdirSync(baseDir, { withFileTypes: true });
+        const diskEntries = await fs.readdir(baseDir, { withFileTypes: true });
         const diskDirs = new Set(
           diskEntries
             .filter((entry) => entry.isDirectory())
@@ -63,7 +63,6 @@ export async function workspaceRouter(app: FastifyInstance) {
 
         const reconciled: ReconciledWorkspaceItemObject[] = [];
 
-        // 1. Process DB records (Exists in DB)
         for (const ws of dbWorkspaces) {
           const wsPath = path.join(baseDir, ws.name);
           if (diskDirs.has(ws.name)) {
@@ -75,7 +74,7 @@ export async function workspaceRouter(app: FastifyInstance) {
               userId,
             });
           } else {
-            fs.mkdirSync(wsPath, { recursive: true });
+            await fs.mkdir(wsPath, { recursive: true });
             reconciled.push({
               id: ws.id,
               name: ws.name,
@@ -86,7 +85,6 @@ export async function workspaceRouter(app: FastifyInstance) {
           }
         }
 
-        // 2. Process FS directories missing in DB (Orphans)
         for (const dirName of diskDirs) {
           if (!dbWorkspaceMap.has(dirName)) {
             const wsPath = path.join(baseDir, dirName);
@@ -99,7 +97,6 @@ export async function workspaceRouter(app: FastifyInstance) {
             });
           }
         }
-
         return reply.status(200).send(sendSuccess({ workspaces: reconciled }));
       } catch (error) {
         app.log.error(error, "Failed to reconcile workspaces");
@@ -145,12 +142,16 @@ export async function workspaceRouter(app: FastifyInstance) {
       try {
         const user = resolveCurrentUser(app);
         const { name } = request.body;
-        const workspace =
-          app.indexingService.workspacesIndex.createWorkspace({
-            userId: user.id,
-            name,
-          });
-        return reply.status(201).send(sendSuccess(workspace));
+        const id = randomUUID();
+        const workspacePath = buildWorkspacePath(app, id);
+
+        await fs.mkdir(workspacePath, { recursive: true });
+        const workspace = app.indexingService.workspacesIndex.createWorkspace({
+          id: id,
+          userId: user.id,
+          name,
+        });
+        return reply.status(201).send(sendSuccess({ ...workspace, path: workspacePath }));
       } catch (error) {
         app.log.error(error, "Failed to create workspace");
         return reply.status(500).send(sendError(Errors.INTERNAL_SERVER_ERROR));
@@ -176,7 +177,12 @@ export async function workspaceRouter(app: FastifyInstance) {
         if (!workspace) {
           return reply.status(404).send(sendError(Errors.RESOURCE_NOT_FOUND));
         }
-        return reply.status(200).send(sendSuccess(workspace));
+        return reply.status(200).send(
+          sendSuccess({
+            ...workspace,
+            path: buildWorkspacePath(app, workspace.id),
+          }),
+        );
       } catch (error) {
         app.log.error(error, "Failed to get workspace");
         return reply.status(500).send(sendError(Errors.INTERNAL_SERVER_ERROR));
@@ -225,11 +231,26 @@ export async function workspaceRouter(app: FastifyInstance) {
     async (request, reply) => {
       try {
         const { id } = request.params;
+        const workspacePath = buildWorkspacePath(app, id);
+
+        const existing =
+          app.indexingService.workspacesIndex.getWorkspaceById(id);
+        if (!existing) {
+          return reply.status(404).send(sendError(Errors.WORKSPACE_NOT_FOUND));
+        }
+        try {
+          await fs.rm(workspacePath, { recursive: true, force: true });
+        } catch (err) {
+          return reply
+            .status(500)
+            .send(sendError(Errors.WORKSPACE_FS_DEL_FAILED));
+        }
         const deleted =
           app.indexingService.workspacesIndex.deleteWorkspaceById(id);
         if (!deleted) {
-          return reply.status(404).send(sendError(Errors.RESOURCE_NOT_FOUND));
+          return reply.status(404).send(sendError(Errors.WORKSPACE_DEL_FAILED));
         }
+
         return reply.status(200).send(sendSuccess({ id, deleted: true }));
       } catch (error) {
         app.log.error(error, "Failed to delete workspace");

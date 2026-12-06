@@ -6,6 +6,7 @@ import Input from '../ui/Input';
 import Textarea from '../ui/Textarea';
 import Typography from '../ui/Typography';
 import { useToast } from '../ui/Toast';
+import { useWorkspace } from '../../context/WorkspaceContext';
 import { projectsClient } from '../../api';
 import type { ProjectObject } from '@renaissance/shared';
 import createWizardHero from '../../assets/create_wizard_hero.png';
@@ -23,6 +24,7 @@ export default function CreateProjectWizard({
 }: CreateProjectWizardProps): React.JSX.Element {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { currentWorkspace, refreshProjects } = useWorkspace();
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -90,11 +92,20 @@ export default function CreateProjectWizard({
       size: 'md',
       nextLabel: 'Create Project',
       onNext: async () => {
+        if (!currentWorkspace?.id) {
+          toast.alert('Please select or create a workspace first');
+          return false;
+        }
+
         try {
           const project = await projectsClient.create({
+            workspaceId: currentWorkspace.id,
             name: name.trim(),
             description: description.trim(),
             isPrivate: true
+          });
+          void refreshProjects().catch((err) => {
+            console.error('Failed to refresh workspace projects:', err);
           });
           toast.info('Project created successfully!');
           onClose();

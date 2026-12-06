@@ -91,5 +91,13 @@ export const projectsClient = {
     const qs = query.toString();
     const endpoint = `/api/v1/projects/${encodeURIComponent(id)}/history${qs ? `?${qs}` : ''}`;
     return request<GitCommit[]>(endpoint, { method: 'GET' });
+  },
+
+  async getCommitDiff(id: string, commitHash: string): Promise<{ diff: string }> {
+    const query = new URLSearchParams({ commitHash });
+    return request<{ diff: string }>(
+      `/api/v1/projects/${encodeURIComponent(id)}/diff?${query.toString()}`,
+      { method: 'GET' }
+    );
   }
 };

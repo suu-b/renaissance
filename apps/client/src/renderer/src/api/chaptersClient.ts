@@ -16,18 +16,25 @@ export interface ChapterContentResponse {
 }
 
 export const chaptersClient = {
-  async list(projectId: string): Promise<ChapterObject[]> {
+  async list(projectId: string, branchId?: string): Promise<ChapterObject[]> {
     const query = new URLSearchParams({ projectId });
+    if (branchId) query.set('branchId', branchId);
     const rawData = await request<unknown>(`/api/v1/chapters?${query.toString()}`, {
       method: 'GET'
     });
     return z.array(ChapterSchema).parse(rawData);
   },
 
-  async getById(id: string): Promise<ChapterObject> {
-    const rawData = await request<unknown>(`/api/v1/chapters/${encodeURIComponent(id)}`, {
-      method: 'GET'
-    });
+  async getById(id: string, branchId?: string): Promise<ChapterObject> {
+    const query = new URLSearchParams();
+    if (branchId) query.set('branchId', branchId);
+    const qs = query.toString();
+    const rawData = await request<unknown>(
+      `/api/v1/chapters/${encodeURIComponent(id)}${qs ? `?${qs}` : ''}`,
+      {
+        method: 'GET'
+      }
+    );
     return ChapterSchema.parse(rawData);
   },
 
@@ -47,10 +54,16 @@ export const chaptersClient = {
     return ChapterSchema.parse(rawData);
   },
 
-  async delete(id: string): Promise<{ id: string; deleted: boolean }> {
-    return request<{ id: string; deleted: boolean }>(`/api/v1/chapters/${encodeURIComponent(id)}`, {
-      method: 'DELETE'
-    });
+  async delete(id: string, branchId?: string): Promise<{ id: string; deleted: boolean }> {
+    const query = new URLSearchParams();
+    if (branchId) query.set('branchId', branchId);
+    const qs = query.toString();
+    return request<{ id: string; deleted: boolean }>(
+      `/api/v1/chapters/${encodeURIComponent(id)}${qs ? `?${qs}` : ''}`,
+      {
+        method: 'DELETE'
+      }
+    );
   },
 
   async getContent(id: string, branch?: string): Promise<ChapterContentResponse> {
@@ -90,10 +103,10 @@ export const chaptersClient = {
     );
   },
 
-  async bulkDelete(ids: string[]): Promise<{ deletedCount: number }> {
+  async bulkDelete(ids: string[], branchId?: string): Promise<{ deletedCount: number }> {
     return request<{ deletedCount: number }>('/api/v1/chapters/bulk-delete', {
       method: 'POST',
-      body: JSON.stringify({ ids })
+      body: JSON.stringify({ ids, ...(branchId ? { branchId } : {}) })
     });
   }
 };

@@ -1,6 +1,5 @@
 import { FastifyInstance } from "fastify";
 import { ZodTypeProvider } from "fastify-type-provider-zod";
-import path from "path";
 
 import {
   CARResponses,
@@ -11,6 +10,7 @@ import {
   GetBranchDiffRequestSchema,
   MergeBranchRequestSchema,
 } from "@renaissance/shared";
+import { resolveProjectPath } from "../../utils/workspacePaths.js";
 import {
   ListBranchesQuerySchema,
   BranchParamsSchema,
@@ -68,13 +68,31 @@ export async function branchRouter(app: FastifyInstance) {
             .send(sendError(Errors.BRANCH_ALREADY_EXISTS));
         }
 
-        const projectPath = path.join(app.config.WORKSPACE_PATH, projectId);
+        const projectPath = resolveProjectPath(app, projectId);
+        if (!projectPath) {
+          return reply.status(404).send(sendError(Errors.PROJECT_NOT_FOUND));
+        }
 
-        if (fromBranch) {
+        const project =
+          app.indexingService.projectsIndex.getProjectById(projectId);
+        const sourceBranch = fromBranch
+          ? (app.indexingService.branchesIndex.getBranchByName(
+              projectId,
+              fromBranch,
+            ) ??
+            app.indexingService.branchesIndex.getBranchById(fromBranch))
+          : project?.defaultBranch
+            ? app.indexingService.branchesIndex.getBranchById(
+                project.defaultBranch,
+              )
+            : null;
+
+        const checkoutTarget = fromBranch ?? sourceBranch?.name;
+        if (checkoutTarget) {
           try {
-            await app.vandcService.changeBranch(fromBranch, projectPath);
+            await app.vandcService.changeBranch(checkoutTarget, projectPath);
           } catch (err) {
-            app.log.warn(err, `Failed to checkout base branch ${fromBranch}`);
+            app.log.warn(err, `Failed to checkout base branch ${checkoutTarget}`);
           }
         }
 
@@ -84,6 +102,13 @@ export async function branchRouter(app: FastifyInstance) {
           projectId,
           name: effectiveName,
         });
+
+        if (sourceBranch) {
+          app.indexingService.chaptersIndex.copyBranchChapters(
+            sourceBranch.id,
+            branch.id,
+          );
+        }
 
         return reply.status(201).send(sendSuccess(branch));
       } catch (error) {
@@ -121,7 +146,10 @@ export async function branchRouter(app: FastifyInstance) {
             .send(sendError(Errors.CANNOT_DELETE_DEFAULT_BRANCH));
         }
 
-        const projectPath = path.join(app.config.WORKSPACE_PATH, projectId);
+        const projectPath = resolveProjectPath(app, projectId);
+        if (!projectPath) {
+          return reply.status(404).send(sendError(Errors.PROJECT_NOT_FOUND));
+        }
         try {
           await app.vandcService.deleteBranch(branch.name, projectPath);
         } catch (err) {
@@ -150,20 +178,24 @@ export async function branchRouter(app: FastifyInstance) {
     async (request, reply) => {
       try {
         const { projectId, base, target } = request.body;
-        const projectPath = path.join(app.config.WORKSPACE_PATH, projectId);
+        const projectPath = resolveProjectPath(app, projectId);
+        if (!projectPath) {
+          return reply.status(404).send(sendError(Errors.PROJECT_NOT_FOUND));
+        }
 
+        // GitProvider formats `${arg2}...${arg1}`, so pass (target, base) to compute `base...target`
         const changedFiles =
           await app.vandcService.getChangedFilesBetweenBranches(
-            base,
             target,
+            base,
             projectPath,
           );
 
         let diffs: any[] = [];
         if (changedFiles.length > 0) {
           diffs = await app.vandcService.getFilesDiff(
-            base,
             target,
+            base,
             changedFiles,
             projectPath,
           );
@@ -190,7 +222,10 @@ export async function branchRouter(app: FastifyInstance) {
     async (request, reply) => {
       try {
         const { projectId, source, target, message } = request.body;
-        const projectPath = path.join(app.config.WORKSPACE_PATH, projectId);
+        const projectPath = resolveProjectPath(app, projectId);
+        if (!projectPath) {
+          return reply.status(404).send(sendError(Errors.PROJECT_NOT_FOUND));
+        }
 
         await app.vandcService.mergeBranches(
           target,
@@ -200,6 +235,42 @@ export async function branchRouter(app: FastifyInstance) {
           message,
           projectPath,
         );
+
+        const sourceBranch =
+          app.indexingService.branchesIndex.getBranchByName(
+            projectId,
+            source,
+          ) ?? app.indexingService.branchesIndex.getBranchById(source);
+        const targetBranch =
+          app.indexingService.branchesIndex.getBranchByName(
+            projectId,
+            target,
+          ) ?? app.indexingService.branchesIndex.getBranchById(target);
+
+        if (sourceBranch && targetBranch) {
+          app.indexingService.chaptersIndex.mergeBranchChapters(
+            sourceBranch.id,
+            targetBranch.id,
+          );
+
+          // Remove any target-branch chapter rows whose files were deleted by the merge
+          const filesOnTarget = new Set(
+            await app.vandcService.getFileNames(projectPath),
+          );
+          const targetChapters =
+            app.indexingService.chaptersIndex.getChaptersByBranchId(
+              projectId,
+              targetBranch.id,
+            );
+          for (const ch of targetChapters) {
+            if (!filesOnTarget.has(`${ch.id}.json`)) {
+              app.indexingService.chaptersIndex.deleteChapterFromBranch(
+                ch.id,
+                targetBranch.id,
+              );
+            }
+          }
+        }
 
         return reply.status(200).send(
           sendSuccess({

@@ -16,6 +16,7 @@ import {
 } from '@renaissance/shared';
 import { branchesClient, chaptersClient, projectsClient } from '@renderer/api';
 import { useToast } from '@renderer/components/ui/Toast';
+import { useWorkspace } from './WorkspaceContext';
 
 type ProjectContextValue = {
   project: ProjectObject | null;
@@ -60,6 +61,7 @@ type ProjectProviderProps = {
 
 export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
   const { toast } = useToast();
+  const { deleteProjects: deleteWorkspaceProjects } = useWorkspace();
 
   const [project, setProject] = useState<ProjectObject | null>(null);
   const [chapters, setChapters] = useState<ChapterObject[]>([]);
@@ -81,13 +83,14 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
    * Fetch chapters for the current project.
    */
   const fetchChapters = useCallback(
-    async (_branchId?: string) => {
+    async (branchId?: string) => {
       if (!projectId) return;
 
+      const targetBranchId = branchId || currentBranchRef.current || undefined;
       setChaptersLoading(true);
 
       try {
-        const chapterList = await chaptersClient.list(projectId);
+        const chapterList = await chaptersClient.list(projectId, targetBranchId);
         setChapters(chapterList);
       } catch (err) {
         console.error('Failed to fetch chapters:', err);
@@ -231,7 +234,7 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
   const deleteChapter = useCallback(
     async (chapterId: string) => {
       try {
-        await chaptersClient.delete(chapterId);
+        await chaptersClient.delete(chapterId, currentBranchRef.current ?? undefined);
 
         await Promise.all([
           refreshChapters(currentBranchRef.current ?? undefined),
@@ -248,7 +251,7 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
   const bulkDeleteChapters = useCallback(
     async (chapterIds: string[]) => {
       try {
-        await chaptersClient.bulkDelete(chapterIds);
+        await chaptersClient.bulkDelete(chapterIds, currentBranchRef.current ?? undefined);
 
         await Promise.all([
           refreshChapters(currentBranchRef.current ?? undefined),
@@ -262,14 +265,17 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
     [refreshChapters, refreshHistory]
   );
 
-  const deleteProject = useCallback(async (projectIdToDelete: string) => {
-    try {
-      await projectsClient.delete(projectIdToDelete);
-    } catch (err) {
-      console.error('Failed to delete project:', err);
-      throw err;
-    }
-  }, []);
+  const deleteProject = useCallback(
+    async (projectIdToDelete: string) => {
+      try {
+        await deleteWorkspaceProjects([projectIdToDelete]);
+      } catch (err) {
+        console.error('Failed to delete project:', err);
+        throw err;
+      }
+    },
+    [deleteWorkspaceProjects]
+  );
 
   const deleteBranch = useCallback(
     async (branchId: string) => {
@@ -311,9 +317,11 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
       if (!projectId) return;
 
       try {
+        const activeBranchName = branches.find((b) => b.id === currentBranchRef.current)?.name;
         const newBranch = await branchesClient.create({
           projectId,
-          name: branchName
+          name: branchName,
+          ...(activeBranchName ? { fromBranch: activeBranchName } : {})
         });
 
         await switchBranch(newBranch.id);
@@ -323,7 +331,7 @@ export function ProjectProvider({ projectId, children }: ProjectProviderProps) {
         throw err;
       }
     },
-    [projectId, switchBranch, refreshBranches]
+    [projectId, branches, switchBranch, refreshBranches]
   );
 
   const value = useMemo<ProjectContextValue>(

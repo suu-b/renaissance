@@ -39,13 +39,19 @@ Table branches {
 }
 
 Table chapters {
-  id uuid [pk]
+  id uuid [not null]
+  branch_id uuid [not null]
   project_id uuid [not null]
   name text [not null]
   created_at timestamp [not null]
+
+  indexes {
+    (id, branch_id) [pk]
+  }
 }
 
 Ref: workspaces.user_id > users.id [delete: cascade]
 Ref: projects.workspace_id > workspaces.id [delete: cascade]
 Ref: branches.project_id > projects.id [delete: cascade]
 Ref: chapters.project_id > projects.id [delete: cascade]
+Ref: chapters.branch_id > branches.id [delete: cascade]

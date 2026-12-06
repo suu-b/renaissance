@@ -76,8 +76,7 @@ export class Startup {
       console.log(`Workspace ready: ${workspace.name} (${workspace.id})`);
 
       console.log('Ensuring Git Initialized in Workspace...');
-      const workspacePath = path.join(this.userPath, 'workspace', workspace.name);
-      await this.ensureGitInitialized(gitPath, workspacePath);
+      // await this.ensureGitInitialized(gitPath, workspace.path);
       console.log('Startup completed successfully!');
 
       return {
@@ -85,7 +84,7 @@ export class Startup {
         workspace: {
           id: workspace.id,
           name: workspace.name,
-          path: workspacePath
+          path: workspace.path
         },
         serverPort
       };
@@ -366,7 +365,7 @@ export class Startup {
       ...process.env,
       PORT: String(serverPort),
       USER_RENAISSANCE_DATA_PATH: path.join(this.userPath, 'data'),
-      USER_RENAISSANCE_TMP_WS_DIR_PATH: path.join(this.userPath, 'workspace'),
+      USER_RENAISSANCE_WORKSPACES_PATH: path.join(this.userPath, 'workspace'),
       USER_RENAISSANCE_PROFILE_PATH: this.userProfilePath,
       RENAISSANCE_INSTALL_PATH: this.installPath,
       RENAISSANCE_RUNTIME_PATH: this.runtimePath,
@@ -419,7 +418,11 @@ export class Startup {
     }
   }
 
-  private saveCurrentUser(user: { id: string; displayName: string; createdAt?: string | Date }): void {
+  private saveCurrentUser(user: {
+    id: string;
+    displayName: string;
+    createdAt?: string | Date;
+  }): void {
     fs.mkdirSync(path.dirname(this.userProfilePath), { recursive: true });
     const profile = {
       id: user.id,
@@ -434,7 +437,13 @@ export class Startup {
     const res = await fetch(`http://127.0.0.1:${serverPort}/api/v1/user/all`);
     const { data: users } = await res.json();
 
-    let activeUser: { id: string; displayName?: string; name?: string; username?: string; createdAt?: string };
+    let activeUser: {
+      id: string;
+      displayName?: string;
+      name?: string;
+      username?: string;
+      createdAt?: string;
+    };
 
     if (!users || users.length === 0) {
       const createRes = await fetch(`http://127.0.0.1:${serverPort}/api/v1/user`, {
@@ -475,17 +484,19 @@ export class Startup {
   private async ensureWorkspace(
     serverPort: number,
     userId: string
-  ): Promise<{ id: string; name: string }> {
+  ): Promise<{ id: string; name: string; path: string }> {
     const reconcileRes = await fetch(
       `http://127.0.0.1:${serverPort}/api/v1/workspaces/reconcile?user_id=${userId}`
     );
     const reconcileBody = await reconcileRes.json();
     const workspaces = reconcileBody.data?.workspaces || [];
+    console.log("Reconcile Body:", workspaces);
 
     const validWorkspaces = workspaces.filter(
-      (w: { status: string; id: string | null; name: string }) =>
+      (w: { status: string; id: string | null; name: string; path: string }) =>
         (w.status === 'verified' || w.status === 'recreated') && w.id
     );
+    console.log("valid workspaces:", validWorkspaces);
     if (validWorkspaces.length === 0) {
       const createRes = await fetch(`http://127.0.0.1:${serverPort}/api/v1/workspaces`, {
         method: 'POST',
@@ -493,12 +504,21 @@ export class Startup {
         body: JSON.stringify({ name: 'Personal' })
       });
       const newWorkspace = await createRes.json();
-      return { id: newWorkspace.data.id, name: newWorkspace.data.name };
+      console.log("newWorkspace", newWorkspace);
+      return {
+        id: newWorkspace.data.id,
+        name: newWorkspace.data.name,
+        path: newWorkspace.data.path
+      };
     }
     if (validWorkspaces.length === 1) {
-      return { id: validWorkspaces[0].id, name: validWorkspaces[0].name };
+      return {
+        id: validWorkspaces[0].id,
+        name: validWorkspaces[0].name,
+        path: validWorkspaces[0].path
+      };
     }
-    const selectedWorkspace = await this.promptRenderer<{ id: string; name: string }>(
+    const selectedWorkspace = await this.promptRenderer<{ id: string; name: string; path: string }>(
       'onboarding:select-workspace',
       validWorkspaces,
       'onboarding:workspace-selected'

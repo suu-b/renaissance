@@ -20,7 +20,7 @@ interface UserOption {
 interface WorkspaceOption {
   id: string;
   name: string;
-  path?: string;
+  path: string;
   status?: string;
 }
 
@@ -31,8 +31,8 @@ interface StartupSummary {
 }
 
 export default function Welcome(): React.JSX.Element {
-  const { setWorkspacePath } = useWorkspace();
-  const { setUser } = useAuth();
+  const { setCurrentWorkspace, setWorkspaces } = useWorkspace();
+  const { checkAuth } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
 
@@ -54,6 +54,9 @@ export default function Welcome(): React.JSX.Element {
 
     const cleanUpWorkspaces = window.api.onSelectWorkspace((workspaces: WorkspaceOption[]) => {
       setWorkspaceOptions(workspaces);
+      if (workspaces.length > 0) {
+        setWorkspaces(workspaces.map((ws) => ({ id: ws.id, name: ws.name, path: ws.path })));
+      }
       setStatus('prompt_workspace');
       setStatusMessage('Choose a workspace to open');
     });
@@ -64,7 +67,7 @@ export default function Welcome(): React.JSX.Element {
       cleanUpUser();
       cleanUpWorkspaces();
     };
-  }, []);
+  }, [setWorkspaces]);
 
   const handleStart = async () => {
     setStatus('running');
@@ -73,18 +76,9 @@ export default function Welcome(): React.JSX.Element {
     try {
       const result = await window.api.startUp();
       setStartupResult(result);
-      if (result.user) {
-        setUser({
-          id: result.user.id,
-          username: result.user.name || 'Author',
-          name: result.user.name || 'Author',
-          email: '',
-          location: '',
-          projectCount: 0
-        });
-      }
-      if (result.workspace?.path) {
-        setWorkspacePath(result.workspace.path);
+      await checkAuth();
+      if (result.workspace) {
+        setCurrentWorkspace(result.workspace);
       }
       setStatus('ready');
       setStatusMessage('Ready');
@@ -101,7 +95,7 @@ export default function Welcome(): React.JSX.Element {
     window.api.submitUserChoice(userId);
   };
 
-  const handleSelectWorkspace = (workspace: { id: string; name: string }) => {
+  const handleSelectWorkspace = (workspace: { id: string; name: string; path: string }) => {
     setStatus('running');
     setStatusMessage('Loading your workspace...');
     window.api.submitWorkspaceChoice(workspace);
@@ -213,7 +207,7 @@ export default function Welcome(): React.JSX.Element {
                 <button
                   key={ws.id}
                   type="button"
-                  onClick={() => handleSelectWorkspace({ id: ws.id, name: ws.name })}
+                  onClick={() => handleSelectWorkspace({ id: ws.id, name: ws.name, path: ws.path })}
                   className="flex items-center gap-4 p-4 text-left transition-colors duration-200 hover:bg-foreground/5 cursor-pointer group focus:outline-none focus:bg-foreground/5"
                 >
                   <div className="w-10 h-10 rounded-full bg-foreground/10 flex items-center justify-center shrink-0 text-foreground/70 group-hover:bg-foreground/15 transition-colors">

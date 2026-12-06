@@ -10,6 +10,7 @@ import Wizard, { type WizardStep } from '../ui/Wizard';
 import Typography from '../ui/Typography';
 import Input from '../ui/Input';
 import { useToast } from '../ui/Toast';
+import { useProject } from '../../context/ProjectContext';
 import { branchesClient } from '../../api';
 
 type MergeWizardProps = {
@@ -30,6 +31,7 @@ export default function MergeWizard({
   onMerged
 }: MergeWizardProps) {
   const { toast } = useToast();
+  const { chapters } = useProject();
 
   const [activeStepId, setActiveStepId] = useState('confirm');
   const [selectedChapter, setSelectedChapter] = useState<string | null>(null);
@@ -133,13 +135,18 @@ export default function MergeWizard({
             target: branchName
           });
 
-          const files = (result.changedFiles || []).map((filePath: any) =>
-            typeof filePath === 'string'
-              ? { filePath, chapterId: filePath.replace('.json', ''), chapterName: filePath }
-              : filePath
-          );
+          const files = (result.changedFiles || []).map((filePath: string) => {
+            const chapterId = filePath.replace(/\.json$/, '');
+            const matchedChapter = chapters.find((ch) => ch.id === chapterId);
+            return {
+              filePath,
+              chapterId,
+              chapterName: matchedChapter?.name ?? filePath
+            };
+          });
           setChangedFiles(files);
           setFileDiffs(result.diffs || []);
+          setSelectedChapter(files[0]?.chapterId ?? null);
 
           if (files.length === 0) {
             toast.info(`No changes to merge into ${targetBranchName}`);

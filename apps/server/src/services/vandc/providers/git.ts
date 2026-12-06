@@ -456,7 +456,12 @@ export class GitProvider implements VandcService {
       const cwd = repoPath || this.repoPath;
       const { stdout } = await execFileAsync(
         this.gitPath,
-        ["diff", `${targetBranch}...${sourceBranch}`, "--name-only"],
+        [
+          "diff",
+          "--no-renames",
+          `${targetBranch}...${sourceBranch}`,
+          "--name-only",
+        ],
         { cwd },
       );
 
@@ -484,7 +489,13 @@ export class GitProvider implements VandcService {
         try {
           const { stdout } = await execFileAsync(
             this.gitPath,
-            ["diff", `${targetBranch}...${sourceBranch}`, "--", filePath],
+            [
+              "diff",
+              "--no-renames",
+              `${targetBranch}...${sourceBranch}`,
+              "--",
+              filePath,
+            ],
             { cwd },
           );
           diffs.push({

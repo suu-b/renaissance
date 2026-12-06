@@ -37,7 +37,7 @@ export type GlobalSearchProjectRequestObject = z.infer<
 >;
 
 export const CreateProjectRequestSchema = z.object({
-  workspaceId: z.string().optional(),
+  workspaceId: z.string().min(1),
   name: z.string().min(1),
   description: z.string().default(""),
   isPrivate: z.boolean().default(true),

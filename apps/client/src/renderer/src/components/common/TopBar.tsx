@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { FiMenu, FiUser } from 'react-icons/fi';
+import React from 'react';
+import { FiMenu } from 'react-icons/fi';
+import { LuUserRound } from 'react-icons/lu';
 
 import { config } from '../../config';
 
@@ -10,6 +11,9 @@ import ControlPanel from './ControlPanel';
 import UserProfilePopover from '../ui/UserProfilePopover';
 import PreferencesPopover from '../ui/PreferencesPopover';
 import Breadcrumbs from '../ui/Breadcrumbs';
+import WorkspaceSwitcher from './WorkspaceSwitcher';
+import CreateWorkspacePopover from './CreateWorkspacePopover';
+import DeleteWorkspaceButton from './DeleteWorkspaceButton';
 
 import { useAuth } from '../../context/AuthContext';
 import { useBreadcrumb } from '../../context/BreadcrumbContext';
@@ -21,11 +25,10 @@ type TopBarProps = {
 export default function TopBar({ onMenuClick }: TopBarProps): React.JSX.Element {
   const { user } = useAuth();
   const { breadcrumbs } = useBreadcrumb();
-  const [isPreferencesOpen, setIsPreferencesOpen] = useState(false);
 
   return (
     <div className="flex justify-between items-center py-2 px-5 border-b border-gray-200">
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-4 min-w-0">
         {config.ENABLE_NAVIGATION && (
           <button
             onClick={onMenuClick}
@@ -35,21 +38,21 @@ export default function TopBar({ onMenuClick }: TopBarProps): React.JSX.Element 
             <FiMenu className="text-lg" />
           </button>
         )}
-        <Typography variant="h3">Renaissance</Typography>
-        {breadcrumbs && breadcrumbs.length > 0 && (
-          <div className="h-6 w-px bg-foreground/20 mx-2" />
-        )}
+        <Typography variant="h3" className="shrink-0">
+          Renaissance
+        </Typography>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <WorkspaceSwitcher />
+          <CreateWorkspacePopover />
+          <DeleteWorkspaceButton />
+        </div>
         {breadcrumbs && breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} />}
       </div>
       <div className="flex items-center gap-4">
         <Button variant="secondary" size="sm" external href={config.GET_RENAISSANCE_FEEDBACK_URL}>
           Feedback
         </Button>
-        <PreferencesPopover
-          isOpen={isPreferencesOpen}
-          onToggle={() => setIsPreferencesOpen((prev) => !prev)}
-          onClose={() => setIsPreferencesOpen(false)}
-        />
+        <PreferencesPopover />
         {user && (
           <UserProfilePopover user={user}>
             <div className="relative group cursor-pointer">
@@ -59,11 +62,14 @@ export default function TopBar({ onMenuClick }: TopBarProps): React.JSX.Element 
                   alt={user.name}
                   variant="pfp"
                   size="sm"
-                  className="ring-2 ring-transparent group-hover:ring-indigo-200 transition-all duration-200"
+                  className="ring-1 ring-transparent group-hover:ring-foreground/30 transition-all duration-200"
                 />
               ) : (
-                <div className="w-10 h-10 flex items-center justify-center rounded-full bg-foreground/10 text-foreground/60 ring-2 ring-transparent group-hover:ring-indigo-200 transition-all duration-200">
-                  <FiUser className="text-xl" />
+                <div
+                  className="w-9 h-9 flex items-center justify-center rounded-full text-foreground/75 group-hover:bg-foreground/8 group-hover:text-foreground transition-colors"
+                  aria-label="User Profile"
+                >
+                  <LuUserRound className="w-4 h-4" />
                 </div>
               )}
             </div>

@@ -1,1 +1,1 @@
-SELECT * FROM chapters WHERE id = ?;
+SELECT * FROM chapters WHERE id = ? LIMIT 1;

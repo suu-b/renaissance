@@ -27,7 +27,7 @@ export default function Stream({
 }: StreamProps): React.JSX.Element {
   const navigate = useNavigate();
 
-  const handleCommitClick = (hash: string) => {
+  const handleCommitClick = (hash: string): void => {
     if (!projectId) return;
     navigate(`/project/${projectId}/diff/${hash}`);
   };
@@ -35,15 +35,15 @@ export default function Stream({
   const items: Array<{ key: string; message: string; hash?: string }> =
     history && history.length > 0
       ? history.map((commit) => ({
-        key: commit.hash,
-        message: commit.message,
-        hash: commit.hash
-      }))
+          key: commit.hash,
+          message: commit.message,
+          hash: commit.hash
+        }))
       : contributions && contributions.length > 0
         ? contributions.map((c) => ({
-          key: String(c.id),
-          message: c.message
-        }))
+            key: String(c.id),
+            message: c.message
+          }))
         : [];
 
   return (
@@ -63,8 +63,9 @@ export default function Stream({
               <div
                 key={item.key}
                 onClick={() => item.hash && handleCommitClick(item.hash)}
-                className={`group relative pl-6 ${isLast ? 'pb-1' : 'pb-5'} ${isClickable ? 'cursor-pointer' : ''
-                  }`}
+                className={`group relative pl-6 ${isLast ? 'pb-1' : 'pb-5'} ${
+                  isClickable ? 'cursor-pointer' : ''
+                }`}
               >
                 {!isLast && (
                   <span
@@ -75,10 +76,11 @@ export default function Stream({
 
                 <span
                   aria-hidden="true"
-                  className={`absolute left-0 top-1.5 h-2 w-2 rounded-full transition-colors ${isLatest
-                    ? 'bg-foreground'
-                    : 'border border-foreground/45 bg-background group-hover:border-foreground group-hover:bg-foreground/20'
-                    }`}
+                  className={`absolute left-0 top-1.5 h-2 w-2 rounded-full transition-colors ${
+                    isLatest
+                      ? 'bg-foreground'
+                      : 'border border-foreground/45 bg-background group-hover:border-foreground group-hover:bg-foreground/20'
+                  }`}
                 />
 
                 <div className="flex items-start justify-between gap-2">

@@ -5,44 +5,25 @@ import Typography from '../components/ui/Typography';
 import Modal from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 import { usePreferences } from '../context/PreferencesContext';
-
-import type { ProjectObject } from '@renaissance/shared';
-import { projectsClient } from '../api';
+import { useWorkspace } from '../context/WorkspaceContext';
 
 export default function Projects(): React.JSX.Element {
   const { toast } = useToast();
   const { contentSize } = usePreferences();
-  const [projects, setProjects] = useState<ProjectObject[]>([]);
-  const [totalProjects, setTotalProjects] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const { projects, totalProjects, isLoadingProjects, projectsError, deleteProjects } =
+    useWorkspace();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [projectsToDelete, setProjectsToDelete] = useState<string[]>([]);
 
   useEffect(() => {
-    const fetchProjects = async () => {
-      try {
-        const data = await projectsClient.list();
-        setProjects(data.projects);
-        setTotalProjects(data.total);
-      } catch (error) {
-        console.error('Failed to fetch projects:', error);
-        toast.error(error instanceof Error ? error.message : 'Failed to fetch projects');
-        setProjects([]);
-      } finally {
-        setLoading(false);
-      }
-    };
+    if (projectsError) {
+      toast.error(projectsError);
+    }
+  }, [projectsError, toast]);
 
-    fetchProjects();
-  }, [toast]);
-
-  const handleDeleteProject = async (projectId: string) => {
+  const handleDeleteProject = async (projectId: string): Promise<void> => {
     try {
-      await projectsClient.delete(projectId);
-
-      // Remove the deleted project from the list
-      setProjects((prevProjects) => prevProjects.filter((p) => p.id !== projectId));
-      setTotalProjects((prev) => prev - 1);
+      await deleteProjects([projectId]);
       toast.info('Project deleted successfully');
     } catch (error) {
       console.error('Failed to delete project:', error);
@@ -50,16 +31,9 @@ export default function Projects(): React.JSX.Element {
     }
   };
 
-  const handleBulkDeleteProjects = async (projectIds: string[]) => {
+  const handleBulkDeleteProjects = async (projectIds: string[]): Promise<void> => {
     try {
-      // Delete projects one by one
-      for (const projectId of projectIds) {
-        await projectsClient.delete(projectId);
-      }
-
-      // Remove the deleted projects from the list
-      setProjects((prevProjects) => prevProjects.filter((p) => !projectIds.includes(p.id)));
-      setTotalProjects((prev) => prev - projectIds.length);
+      await deleteProjects(projectIds);
       toast.info(`Successfully deleted ${projectIds.length} projects`);
     } catch (error) {
       console.error('Failed to bulk delete projects:', error);
@@ -67,19 +41,19 @@ export default function Projects(): React.JSX.Element {
     }
   };
 
-  const handleBulkDeleteProjectsWithConfirm = (projectIds: string[]) => {
+  const handleBulkDeleteProjectsWithConfirm = (projectIds: string[]): void => {
     if (projectIds.length === 0) return;
     setProjectsToDelete(projectIds);
     setShowDeleteConfirm(true);
   };
 
-  const confirmBulkDelete = async () => {
+  const confirmBulkDelete = async (): Promise<void> => {
     setShowDeleteConfirm(false);
     await handleBulkDeleteProjects(projectsToDelete);
     setProjectsToDelete([]);
   };
 
-  const cancelBulkDelete = () => {
+  const cancelBulkDelete = (): void => {
     setShowDeleteConfirm(false);
     setProjectsToDelete([]);
   };
@@ -96,7 +70,7 @@ export default function Projects(): React.JSX.Element {
         </div>
 
         <div className="flex-1">
-          {loading ? (
+          {isLoadingProjects ? (
             <div className="flex items-center justify-center py-8">
               <Typography variant="muted" className="text-muted-foreground text-sm">
                 Loading projects...

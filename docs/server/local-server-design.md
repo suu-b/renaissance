@@ -73,7 +73,7 @@ The local server aligns strictly with `docs/database/local-schema-design.dbml`:
 - **`workspaces`**: Workspaces organizing projects (`id`, `user_id`, `name`, `created_at`).
 - **`projects`**: Projects linked to a workspace (`id`, `workspace_id`, `name`, `description`, `created_at`, `updated_at`).
 - **`branches`**: Branch metadata (`id`, `project_id`, `name`, `created_at`) unique per `(project_id, name)`.
-- **`chapters`**: Chapter metadata (`id`, `project_id`, `name`, `created_at`).
+- **`chapters`**: Branch-scoped chapter metadata (`id`, `branch_id`, `project_id`, `name`, `created_at`) with composite primary key `(id, branch_id)` and `ON DELETE CASCADE` on both `project_id` and `branch_id`.
 
 > [!NOTE]
 > Fields related to multi-tenancy and remote repository synchronization (such as `owner_data`, `is_private`, and `project_contributors`) are excluded from the local-only server schema.
@@ -131,7 +131,8 @@ Manages projects, their database records, and their underlying Git repositories.
 | `GET`    | `/projects/:id`         | Get project details.                | -                                                                                                                                                                                                                 |
 | `PATCH`  | `/projects/:id`         | Update project metadata.            | Body: `{ name?: string, description?: string }`                                                                                                                                                                   |
 | `DELETE` | `/projects/:id`         | Delete project.                     | • Cascades DB records<br>• Cleans up project filesystem directory                                                                                                                                                 |
-| `GET`    | `/projects/:id/history` | Get Git commit history for project. | Query: `branch?`, `limit?`                                                                                                                                                                                        |
+| `GET`    | `/projects/:id/history` | Get Git commit history for project. | Query: `branch?`, `branchId?`, `limit?`                                                                                                                                                                           |
+| `GET`    | `/projects/:id/diff`    | Get commit diff for project.        | Query: `commitHash: string`                                                                                                                                                                                       |
 
 ---
 
@@ -142,10 +143,10 @@ Manages branch metadata in SQLite and branch tracking in Git.
 | Method   | Path              | Description                                      | Payload / Query                                                                                                    |
 | :------- | :---------------- | :----------------------------------------------- | :----------------------------------------------------------------------------------------------------------------- |
 | `GET`    | `/branches`       | List all branches for a project.                 | Query: `projectId: string`                                                                                         |
-| `POST`   | `/branches`       | Create a new branch.                             | Body: `{ projectId: string, name: string, fromBranch?: string }`<br>• Creates Git branch<br>• Records branch in DB |
-| `DELETE` | `/branches/:id`   | Delete a branch.                                 | • Checks against deleting the default branch<br>• Deletes Git branch & DB record                                   |
+| `POST`   | `/branches`       | Create a new branch.                             | Body: `{ projectId: string, name: string, fromBranch?: string }`<br>• Creates Git branch<br>• Records branch in DB<br>• Copies `chapters` rows from source branch to new `branch_id` |
+| `DELETE` | `/branches/:id`   | Delete a branch.                                 | • Checks against deleting the default branch<br>• Deletes Git branch & DB record (cascades that branch's `chapters` rows) |
 | `POST`   | `/branches/diff`  | Get changed files and diff between two branches. | Body: `{ projectId: string, base: string, target: string }`                                                        |
-| `POST`   | `/branches/merge` | Merge one branch into another.                   | Body: `{ projectId: string, source: string, target: string }`                                                      |
+| `POST`   | `/branches/merge` | Merge one branch into another.                   | Body: `{ projectId: string, source: string, target: string }`<br>• Merges Git branches<br>• Upserts `chapters` rows into `target` (`ON CONFLICT(id, branch_id) DO UPDATE`) and prunes any `target` rows whose files were removed by the merge |
 
 ---
 
@@ -155,12 +156,12 @@ Separates SQLite metadata from Git content operations.
 
 | Method   | Path                    | Description                                 | Payload / Query                                                                                                                                     |
 | :------- | :---------------------- | :------------------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`    | `/chapters`             | List chapters in a project (metadata only). | Query: `projectId: string`                                                                                                                          |
-| `POST`   | `/chapters`             | Create a new chapter.                       | Body: `{ projectId: string, name: string, content?: string }`<br>• Inserts DB record<br>• Creates initial file on disk<br>• Commits creation to Git |
-| `GET`    | `/chapters/:id`         | Get chapter metadata.                       | -                                                                                                                                                   |
-| `PATCH`  | `/chapters/:id`         | Update chapter metadata (e.g. rename).      | Body: `{ name: string }`                                                                                                                            |
-| `DELETE` | `/chapters/:id`         | Delete a single chapter.                    | • Removes chapter file from disk & commits deletion<br>• Deletes DB record                                                                          |
-| `POST`   | `/chapters/bulk-delete` | Bulk delete multiple chapters.              | Body: `{ ids: string[] }`                                                                                                                           |
+| `GET`    | `/chapters`             | List chapters for a project/branch (metadata only). | Query: `projectId: string`, `branchId?: string` (defaults to project's `defaultBranch` if set) |
+| `POST`   | `/chapters`             | Create a new chapter.                       | Body: `{ projectId: string, name: string, content?: string, branchId?: string }`<br>• Inserts `(id, branchId, projectId, name, createdAt)` row<br>• Creates initial file on disk<br>• Commits creation to Git |
+| `GET`    | `/chapters/:id`         | Get chapter metadata.                       | Query: `branchId?: string`                                                                                                                          |
+| `PATCH`  | `/chapters/:id`         | Update chapter metadata on a branch (e.g. rename). | Body: `{ name: string, branchId?: string }`                                                                                                  |
+| `DELETE` | `/chapters/:id`         | Delete a single chapter from a branch.      | Query: `branchId?: string`<br>• Removes chapter file from disk & commits deletion<br>• Deletes `(id, branchId)` row from `chapters`                |
+| `POST`   | `/chapters/bulk-delete` | Bulk delete multiple chapters from a branch. | Body: `{ ids: string[], branchId?: string }` |
 | `GET`    | `/chapters/:id/content` | Read chapter document content.              | Query: `branch?` (defaults to current/main branch)                                                                                                  |
 | `PUT`    | `/chapters/:id/content` | Save chapter content and commit to Git.     | Body: `{ content: string, message: string, branch?: string }`                                                                                       |
 | `GET`    | `/chapters/:id/diff`    | Get commit diff for a chapter file.         | Query: `commitHash: string`                                                                                                                         |

@@ -21,6 +21,7 @@ export type CreateChapterRequestObject = z.infer<
 
 export const UpdateChapterRequestSchema = z.object({
   name: z.string().min(1),
+  branchId: z.string().optional(),
 });
 
 export type UpdateChapterRequestObject = z.infer<
@@ -68,6 +69,7 @@ export type SaveChapterRequest = z.infer<typeof SaveChapterRequestSchema>;
 
 export const BulkDeleteChapterRequestSchema = z.object({
   ids: z.array(z.string()).min(1),
+  branchId: z.string().optional(),
 });
 
 export type BulkDeleteChapterRequestObject = z.infer<

@@ -1,1 +1,1 @@
-UPDATE chapters SET name = ? WHERE id = ?;
+UPDATE chapters SET name = ? WHERE id = ? AND branch_id = ?;

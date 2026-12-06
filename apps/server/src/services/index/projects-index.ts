@@ -71,6 +71,12 @@ export class ProjectsIndex {
     return row ? mapRowToProject(row) : null;
   }
 
+  public getWorkspaceIdByProjectId(id: string): string | null {
+    const sql = this.queryLoader.load("projects/get_project_by_id.sql");
+    const row = this.db.prepare(sql).get(id) as ProjectWithUserRow | undefined;
+    return row ? row.workspace_id : null;
+  }
+
   public updateProjectById(
     id: string,
     updates: UpdateProjectInput,

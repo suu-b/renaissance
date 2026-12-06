@@ -15,26 +15,19 @@ import {
 } from "@renaissance/shared";
 
 import { DataService } from "../../services/dataService.js";
-import { resolveCurrentUser } from "../../utils/resolveCurrentUser.js";
+import {
+  buildProjectPath,
+  resolveProjectPath,
+} from "../../utils/workspacePaths.js";
 import {
   ProjectParamsSchema,
   ListProjectsQuerySchema,
   ProjectHistoryQuerySchema,
+  ProjectDiffQuerySchema,
 } from "./types.js";
 
 export async function projectRouter(app: FastifyInstance) {
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
-
-  const resolveWorkspaceId = (workspaceId?: string): string => {
-    if (workspaceId) return workspaceId;
-    const existing = app.indexingService.workspacesIndex.getAllWorkspaces();
-    if (existing.length > 0) return existing[0].id;
-    const user = resolveCurrentUser(app);
-    return app.indexingService.workspacesIndex.createWorkspace({
-      userId: user.id,
-      name: "Default Workspace",
-    }).id;
-  };
 
   // GET /api/v1/projects
   typedApp.get(
@@ -122,9 +115,16 @@ export async function projectRouter(app: FastifyInstance) {
     async (request, reply) => {
       try {
         const { name, description = "", workspaceId } = request.body;
+        const workspace =
+          app.indexingService.workspacesIndex.getWorkspaceById(workspaceId);
+        if (!workspace) {
+          return reply
+            .status(404)
+            .send(sendError(Errors.RESOURCE_NOT_FOUND));
+        }
+
         const id = randomUUID();
-        const targetWorkspaceId = resolveWorkspaceId(workspaceId);
-        const localProjectPath = path.join(app.config.WORKSPACE_PATH, id);
+        const localProjectPath = buildProjectPath(app, workspace.id, id);
 
         // 1. Create directory
         await fs.mkdir(localProjectPath, { recursive: true });
@@ -145,7 +145,7 @@ export async function projectRouter(app: FastifyInstance) {
         // 4. Create SQLite project record
         const project = app.indexingService.projectsIndex.createProject({
           id,
-          workspaceId: targetWorkspaceId,
+          workspaceId: workspace.id,
           name,
           description,
           defaultBranch: null,
@@ -257,11 +257,10 @@ export async function projectRouter(app: FastifyInstance) {
       try {
         const { id } = request.params;
         const existing = app.indexingService.projectsIndex.getProjectById(id);
-        if (!existing) {
+        const projectPath = resolveProjectPath(app, id);
+        if (!existing || !projectPath) {
           return reply.status(404).send(sendError(Errors.PROJECT_NOT_FOUND));
         }
-
-        const projectPath = path.join(app.config.WORKSPACE_PATH, id);
         try {
           await fs.rm(projectPath, { recursive: true, force: true });
         } catch (err) {
@@ -292,7 +291,10 @@ export async function projectRouter(app: FastifyInstance) {
       try {
         const { id } = request.params;
         const { branch, branchId, limit } = request.query;
-        const projectPath = path.join(app.config.WORKSPACE_PATH, id);
+        const projectPath = resolveProjectPath(app, id);
+        if (!projectPath) {
+          return reply.status(404).send(sendError(Errors.PROJECT_NOT_FOUND));
+        }
 
         let targetBranchName = branch;
         if (!targetBranchName && branchId) {
@@ -315,6 +317,38 @@ export async function projectRouter(app: FastifyInstance) {
         return reply.status(200).send(sendSuccess(history));
       } catch (error) {
         app.log.error(error, "Failed to get project history");
+        return reply.status(500).send(sendError(Errors.INTERNAL_SERVER_ERROR));
+      }
+    },
+  );
+
+  // GET /api/v1/projects/:id/diff
+  typedApp.get(
+    "/:id/diff",
+    {
+      schema: {
+        params: ProjectParamsSchema,
+        querystring: ProjectDiffQuerySchema,
+        response: CARResponses,
+        tags: ["Projects"],
+      },
+    },
+    async (request, reply) => {
+      try {
+        const { id } = request.params;
+        const { commitHash } = request.query;
+        const projectPath = resolveProjectPath(app, id);
+        if (!projectPath) {
+          return reply.status(404).send(sendError(Errors.PROJECT_NOT_FOUND));
+        }
+
+        const diff = await app.vandcService.getCommitDiff(
+          projectPath,
+          commitHash,
+        );
+        return reply.status(200).send(sendSuccess({ diff }));
+      } catch (error) {
+        app.log.error(error, "Failed to get project commit diff");
         return reply.status(500).send(sendError(Errors.INTERNAL_SERVER_ERROR));
       }
     },

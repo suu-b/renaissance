@@ -1,19 +1,24 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import Page from '@renderer/components/layout/Page';
 import BackLink from '@renderer/components/ui/BackLink';
 import Typography from '@renderer/components/ui/Typography';
 import { usePreferences } from '@renderer/context/PreferencesContext';
 import { useToast } from '@renderer/components/ui/Toast';
-import { chaptersClient } from '@renderer/api';
+import { projectsClient } from '@renderer/api';
 
 type CommitDiffData = {
   diff: string;
   hash: string;
-  filePath: string;
+  files: string[];
 };
 
-export default function CommitDiff() {
+function extractChangedFiles(diff: string): string[] {
+  const matches = diff.matchAll(/^diff --git a\/.+? b\/(.+)$/gm);
+  return Array.from(matches, (m) => m[1]);
+}
+
+export default function CommitDiff(): React.JSX.Element {
   const { projectId, hash } = useParams<{
     projectId: string;
     hash: string;
@@ -25,7 +30,7 @@ export default function CommitDiff() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const fetchDiff = async () => {
+    const fetchDiff = async (): Promise<void> => {
       if (!projectId || !hash) {
         toast.error('Missing required parameters');
         setLoading(false);
@@ -35,7 +40,7 @@ export default function CommitDiff() {
       setLoading(true);
 
       try {
-        const result = await chaptersClient.getDiff(projectId, hash);
+        const result = await projectsClient.getCommitDiff(projectId, hash);
 
         if (!result || !result.diff) {
           throw new Error('No diff data received');
@@ -44,7 +49,7 @@ export default function CommitDiff() {
         setDiffData({
           diff: result.diff,
           hash,
-          filePath: `${projectId}.json`
+          files: extractChangedFiles(result.diff)
         });
       } catch (error) {
         console.error('Failed to fetch commit diff:', error);
@@ -57,7 +62,7 @@ export default function CommitDiff() {
     fetchDiff();
   }, [projectId, hash, toast]);
 
-  const parseDiff = (diff: string) => {
+  const parseDiff = (diff: string): Array<{ type: string; content: string; key: number }> => {
     const lines = diff.split('\n');
     const parsedLines = lines.map((line, index) => {
       const trimmedLine = line.trim();
@@ -109,7 +114,9 @@ export default function CommitDiff() {
           <div className="rounded-lg border border-foreground/15 bg-background overflow-hidden">
             <div className="border-b border-foreground/10 bg-muted/30 px-4 py-3">
               <Typography variant="small" className="text-foreground/70">
-                File: {diffData.filePath}
+                {diffData.files.length > 0
+                  ? `Files: ${diffData.files.join(', ')}`
+                  : `Commit: ${diffData.hash.slice(0, 8)}`}
               </Typography>
             </div>
             <div className="p-4 max-h-[600px] overflow-auto">

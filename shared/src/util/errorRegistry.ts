@@ -157,5 +157,20 @@ export const Errors = {
     CANNOT_DELETE_DEFAULT_BRANCH: {
         code: "CANNOT_DELETE_DEFAULT_BRANCH",
         message: "Cannot delete the default branch"
+    },
+
+    WORKSPACE_NOT_FOUND: {
+        code: "WORKSPACE_NOT_FOUND",
+        message: "Workspace not found"
+    },
+
+    WORKSPACE_FS_DEL_FAILED: {
+        code: "WORKSPACE_FS_DEL_FAILED",
+        message: "Failed to delete workspace directory"
+    },
+
+    WORKSPACE_DEL_FAILED: {
+        code: "WORKSPACE_DEL_FAILED",
+        message: "Failed to delete workspace"
     }
 } as const;

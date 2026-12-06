@@ -1,17 +1,20 @@
 import { CARObjectSchema } from '@renaissance/shared';
-import { config } from '../config';
+import { config, initializeServerUrl } from '../config';
 
 export async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  if (!config.serverUrl) {
+  const baseUrl = config.serverUrl ?? (await initializeServerUrl());
+  if (!baseUrl) {
     throw new Error('Server URL is not configured');
   }
 
-  const response = await fetch(`${config.serverUrl}${endpoint}`, {
+  const headers: HeadersInit = {
+    ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+    ...options.headers
+  };
+
+  const response = await fetch(`${baseUrl}${endpoint}`, {
     ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...options.headers
-    }
+    headers
   });
 
   const rawJson = await response.json();

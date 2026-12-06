@@ -13,5 +13,5 @@ LEFT JOIN projects p
 LEFT JOIN branches b
     ON b.project_id = p.id
 LEFT JOIN chapters c
-    ON c.project_id = p.id
+    ON c.branch_id = b.id
 WHERE w.id = ?;

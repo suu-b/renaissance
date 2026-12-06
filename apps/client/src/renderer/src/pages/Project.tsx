@@ -23,12 +23,14 @@ import SearchableDropdown from '../components/ui/SearchableDropdown';
 import { useProject } from '../context/ProjectContext';
 import { useBreadcrumb } from '../context/BreadcrumbContext';
 import { usePreferences } from '../context/PreferencesContext';
+import { useWorkspace } from '../context/WorkspaceContext';
 
 import { projectsClient } from '../api';
 
 export default function Project() {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { refreshProjects } = useWorkspace();
   const {
     project,
     chapters,
@@ -158,6 +160,9 @@ export default function Project() {
       setShowEditModal(false);
       toast.info('Project updated successfully');
       await refreshProject();
+      void refreshProjects().catch((err) => {
+        console.error('Failed to refresh workspace projects:', err);
+      });
     } catch (error) {
       console.error('Failed to update project:', error);
       toast.error(error instanceof Error ? error.message : 'Failed to update project');

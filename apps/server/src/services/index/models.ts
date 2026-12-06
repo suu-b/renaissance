@@ -76,6 +76,7 @@ export type UpdateProjectInput = z.infer<typeof UpdateProjectInputSchema>;
 
 export const CreateChapterInputSchema = z.object({
   id: z.string().min(1).optional(),
+  branchId: z.string().min(1),
   projectId: z.string().min(1),
   name: z.string().min(1),
 });
@@ -130,6 +131,7 @@ export interface ProjectWithUserRow {
 
 export interface ChapterRow {
   id: string;
+  branch_id: string;
   project_id: string;
   name: string;
   created_at: string;

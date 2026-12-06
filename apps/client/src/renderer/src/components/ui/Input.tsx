@@ -1,3 +1,4 @@
+import React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 
 const inputVariants = cva(
@@ -23,6 +24,7 @@ type InputProps = VariantProps<typeof inputVariants> & {
   placeholder?: string;
   required?: boolean;
   disabled?: boolean;
+  autoFocus?: boolean;
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
   className?: string;
 };
@@ -35,10 +37,11 @@ export default function Input({
   placeholder,
   required = false,
   disabled = false,
+  autoFocus = false,
   onChange,
   variant,
   className
-}: InputProps) {
+}: InputProps): React.JSX.Element {
   return (
     <input
       type={type}
@@ -48,6 +51,7 @@ export default function Input({
       placeholder={placeholder}
       required={required}
       disabled={disabled}
+      autoFocus={autoFocus}
       onChange={onChange}
       className={`${inputVariants({ variant })} ${className ?? ''}`}
     />

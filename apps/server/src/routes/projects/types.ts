@@ -24,3 +24,9 @@ export const ProjectHistoryQuerySchema = z.object({
 export type ProjectHistoryQueryObject = z.infer<
   typeof ProjectHistoryQuerySchema
 >;
+
+export const ProjectDiffQuerySchema = z.object({
+  commitHash: z.string().min(1),
+});
+
+export type ProjectDiffQueryObject = z.infer<typeof ProjectDiffQuerySchema>;

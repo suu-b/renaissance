@@ -17,9 +17,11 @@ import {
 import {
   ListChaptersQuerySchema,
   ChapterParamsSchema,
+  ChapterBranchQuerySchema,
   ChapterContentQuerySchema,
   ChapterDiffQuerySchema,
 } from "./types.js";
+import { resolveProjectPath } from "../../utils/workspacePaths.js";
 
 const defaultSlateContent = [
   {
@@ -31,12 +33,33 @@ const defaultSlateContent = [
 export async function chapterRouter(app: FastifyInstance) {
   const typedApp = app.withTypeProvider<ZodTypeProvider>();
 
-  const ensureBranchCheckedOut = async (
+  const resolveTargetBranchId = (
     projectId: string,
+    branchIdOrName?: string,
+  ): string | null => {
+    if (branchIdOrName) {
+      const byId =
+        app.indexingService.branchesIndex.getBranchById(branchIdOrName);
+      if (byId) return byId.id;
+      const byName = app.indexingService.branchesIndex.getBranchByName(
+        projectId,
+        branchIdOrName,
+      );
+      if (byName) return byName.id;
+      return null;
+    }
+
+    return (
+      app.indexingService.projectsIndex.getProjectById(projectId)
+        ?.defaultBranch ?? null
+    );
+  };
+
+  const ensureBranchCheckedOut = async (
+    projectPath: string,
     branchNameOrId?: string,
   ) => {
     if (!branchNameOrId) return;
-    const projectPath = path.join(app.config.WORKSPACE_PATH, projectId);
     let branchName = branchNameOrId;
     const branchObj =
       app.indexingService.branchesIndex.getBranchById(branchNameOrId);
@@ -48,7 +71,29 @@ export async function chapterRouter(app: FastifyInstance) {
     }
   };
 
-  // GET /api/v1/chapters?projectId=...
+  const deleteChapterOnBranch = async (
+    chapterId: string,
+    branchId: string,
+    projectPath: string,
+  ) => {
+    await ensureBranchCheckedOut(projectPath, branchId);
+
+    const fileName = `${chapterId}.json`;
+    const filePath = path.join(projectPath, fileName);
+    try {
+      await fs.unlink(filePath);
+      await app.vandcService.deleteFile(filePath, projectPath);
+    } catch (err) {
+      app.log.warn(err, `File deletion or commit failed for ${fileName}`);
+    }
+
+    app.indexingService.chaptersIndex.deleteChapterFromBranch(
+      chapterId,
+      branchId,
+    );
+  };
+
+  // GET /api/v1/chapters?projectId=...&branchId=...
   typedApp.get(
     "/",
     {
@@ -60,9 +105,14 @@ export async function chapterRouter(app: FastifyInstance) {
     },
     async (request, reply) => {
       try {
-        const { projectId } = request.query;
-        const chapters =
-          app.indexingService.chaptersIndex.getChaptersByProjectId(projectId);
+        const { projectId, branchId } = request.query;
+        const targetBranchId = resolveTargetBranchId(projectId, branchId);
+        const chapters = targetBranchId
+          ? app.indexingService.chaptersIndex.getChaptersByBranchId(
+              projectId,
+              targetBranchId,
+            )
+          : app.indexingService.chaptersIndex.getChaptersByProjectId(projectId);
         return reply.status(200).send(sendSuccess(chapters));
       } catch (error) {
         app.log.error(error, "Failed to list chapters");
@@ -85,11 +135,21 @@ export async function chapterRouter(app: FastifyInstance) {
       try {
         const { projectId, name, content, branchId } = request.body;
 
-        const projectPath = path.join(app.config.WORKSPACE_PATH, projectId);
-        await ensureBranchCheckedOut(projectId, branchId);
+        const projectPath = resolveProjectPath(app, projectId);
+        if (!projectPath) {
+          return reply.status(404).send(sendError(Errors.PROJECT_NOT_FOUND));
+        }
+
+        const targetBranchId = resolveTargetBranchId(projectId, branchId);
+        if (!targetBranchId) {
+          return reply.status(400).send(sendError(Errors.INVALID_REQUEST));
+        }
+
+        await ensureBranchCheckedOut(projectPath, targetBranchId);
 
         const chapter = app.indexingService.chaptersIndex.createChapter({
           projectId,
+          branchId: targetBranchId,
           name,
         });
 
@@ -124,6 +184,7 @@ export async function chapterRouter(app: FastifyInstance) {
     {
       schema: {
         params: ChapterParamsSchema,
+        querystring: ChapterBranchQuerySchema,
         response: CARResponses,
         tags: ["Chapters"],
       },
@@ -131,7 +192,21 @@ export async function chapterRouter(app: FastifyInstance) {
     async (request, reply) => {
       try {
         const { id } = request.params;
-        const chapter = app.indexingService.chaptersIndex.getChapterById(id);
+        const { branchId } = request.query;
+        const found = app.indexingService.chaptersIndex.getChapterWithProjectId(
+          id,
+          branchId,
+        );
+        if (!found) {
+          return reply.status(404).send(sendError(Errors.RESOURCE_NOT_FOUND));
+        }
+
+        const targetBranchId =
+          resolveTargetBranchId(found.projectId, branchId) ?? found.branchId;
+        const chapter = app.indexingService.chaptersIndex.getChapterById(
+          id,
+          targetBranchId,
+        );
         if (!chapter) {
           return reply.status(404).send(sendError(Errors.RESOURCE_NOT_FOUND));
         }
@@ -157,10 +232,21 @@ export async function chapterRouter(app: FastifyInstance) {
     async (request, reply) => {
       try {
         const { id } = request.params;
-        const { name } = request.body;
+        const { name, branchId } = request.body;
 
+        const found = app.indexingService.chaptersIndex.getChapterWithProjectId(
+          id,
+          branchId,
+        );
+        if (!found) {
+          return reply.status(404).send(sendError(Errors.RESOURCE_NOT_FOUND));
+        }
+
+        const targetBranchId =
+          resolveTargetBranchId(found.projectId, branchId) ?? found.branchId;
         const updated = app.indexingService.chaptersIndex.updateChapterName(
           id,
+          targetBranchId,
           name,
         );
         if (!updated) {
@@ -180,6 +266,7 @@ export async function chapterRouter(app: FastifyInstance) {
     {
       schema: {
         params: ChapterParamsSchema,
+        querystring: ChapterBranchQuerySchema,
         response: CARResponses,
         tags: ["Chapters"],
       },
@@ -187,27 +274,23 @@ export async function chapterRouter(app: FastifyInstance) {
     async (request, reply) => {
       try {
         const { id } = request.params;
-        const found =
-          app.indexingService.chaptersIndex.getChapterWithProjectId(id);
+        const { branchId } = request.query;
+        const found = app.indexingService.chaptersIndex.getChapterWithProjectId(
+          id,
+          branchId,
+        );
         if (!found) {
           return reply.status(404).send(sendError(Errors.RESOURCE_NOT_FOUND));
         }
 
-        const projectPath = path.join(
-          app.config.WORKSPACE_PATH,
-          found.projectId,
-        );
-        const fileName = `${id}.json`;
-        const filePath = path.join(projectPath, fileName);
-
-        try {
-          await fs.unlink(filePath);
-          await app.vandcService.deleteFile(filePath, projectPath);
-        } catch (err) {
-          app.log.warn(err, `File deletion or commit failed for ${fileName}`);
+        const projectPath = resolveProjectPath(app, found.projectId);
+        if (!projectPath) {
+          return reply.status(404).send(sendError(Errors.PROJECT_NOT_FOUND));
         }
 
-        app.indexingService.chaptersIndex.deleteChapterById(id);
+        const targetBranchId =
+          resolveTargetBranchId(found.projectId, branchId) ?? found.branchId;
+        await deleteChapterOnBranch(id, targetBranchId, projectPath);
         return reply.status(200).send(sendSuccess({ id, deleted: true }));
       } catch (error) {
         app.log.error(error, "Failed to delete chapter");
@@ -230,7 +313,7 @@ export async function chapterRouter(app: FastifyInstance) {
     async (request, reply) => {
       try {
         const { id } = request.params;
-        const { branch } = request.query;
+        const { branch, branchId } = request.query;
 
         const found =
           app.indexingService.chaptersIndex.getChapterWithProjectId(id);
@@ -238,9 +321,23 @@ export async function chapterRouter(app: FastifyInstance) {
           return reply.status(404).send(sendError(Errors.RESOURCE_NOT_FOUND));
         }
 
-        const { chapter, projectId } = found;
-        const projectPath = path.join(app.config.WORKSPACE_PATH, projectId);
-        await ensureBranchCheckedOut(projectId, branch);
+        const projectPath = resolveProjectPath(app, found.projectId);
+        if (!projectPath) {
+          return reply.status(404).send(sendError(Errors.PROJECT_NOT_FOUND));
+        }
+
+        const targetBranchId =
+          resolveTargetBranchId(found.projectId, branchId || branch) ??
+          found.branchId;
+        const branchChapter = app.indexingService.chaptersIndex.getChapterById(
+          id,
+          targetBranchId,
+        );
+        if (!branchChapter) {
+          return reply.status(404).send(sendError(Errors.RESOURCE_NOT_FOUND));
+        }
+
+        await ensureBranchCheckedOut(projectPath, targetBranchId);
 
         const filePath = path.join(projectPath, `${id}.json`);
         let raw: string;
@@ -250,7 +347,7 @@ export async function chapterRouter(app: FastifyInstance) {
           raw = JSON.stringify(defaultSlateContent);
         }
 
-        let parsed: any;
+        let parsed: unknown;
         try {
           parsed = JSON.parse(raw);
         } catch {
@@ -259,9 +356,9 @@ export async function chapterRouter(app: FastifyInstance) {
 
         return reply.status(200).send(
           sendSuccess({
-            id: chapter.id,
-            project: projectId,
-            name: chapter.name,
+            id: branchChapter.id,
+            project: found.projectId,
+            name: branchChapter.name,
             content: parsed,
           }),
         );
@@ -294,9 +391,23 @@ export async function chapterRouter(app: FastifyInstance) {
           return reply.status(404).send(sendError(Errors.RESOURCE_NOT_FOUND));
         }
 
-        const { chapter, projectId } = found;
-        const projectPath = path.join(app.config.WORKSPACE_PATH, projectId);
-        await ensureBranchCheckedOut(projectId, branch || branchId);
+        const projectPath = resolveProjectPath(app, found.projectId);
+        if (!projectPath) {
+          return reply.status(404).send(sendError(Errors.PROJECT_NOT_FOUND));
+        }
+
+        const targetBranchId =
+          resolveTargetBranchId(found.projectId, branchId || branch) ??
+          found.branchId;
+        const branchChapter = app.indexingService.chaptersIndex.getChapterById(
+          id,
+          targetBranchId,
+        );
+        if (!branchChapter) {
+          return reply.status(404).send(sendError(Errors.RESOURCE_NOT_FOUND));
+        }
+
+        await ensureBranchCheckedOut(projectPath, targetBranchId);
 
         const fileName = `${id}.json`;
         const filePath = path.join(projectPath, fileName);
@@ -308,7 +419,7 @@ export async function chapterRouter(app: FastifyInstance) {
         await app.vandcService.scopedSaved(
           filePath,
           contentString,
-          message || `Update chapter: ${chapter.name}`,
+          message || `Update chapter: ${branchChapter.name}`,
           "utf-8",
           projectPath,
         );
@@ -349,10 +460,10 @@ export async function chapterRouter(app: FastifyInstance) {
           return reply.status(404).send(sendError(Errors.RESOURCE_NOT_FOUND));
         }
 
-        const projectPath = path.join(
-          app.config.WORKSPACE_PATH,
-          found.projectId,
-        );
+        const projectPath = resolveProjectPath(app, found.projectId);
+        if (!projectPath) {
+          return reply.status(404).send(sendError(Errors.PROJECT_NOT_FOUND));
+        }
         const fileName = `${id}.json`;
         const filePath = path.join(projectPath, fileName);
         const diff = await app.vandcService.getCommitDiff(filePath, commitHash);
@@ -377,25 +488,27 @@ export async function chapterRouter(app: FastifyInstance) {
     },
     async (request, reply) => {
       try {
-        const { ids } = request.body;
+        const { ids, branchId } = request.body;
         let count = 0;
         for (const id of ids) {
           const found =
-            app.indexingService.chaptersIndex.getChapterWithProjectId(id);
-          if (found) {
-            const projectPath = path.join(
-              app.config.WORKSPACE_PATH,
-              found.projectId,
+            app.indexingService.chaptersIndex.getChapterWithProjectId(
+              id,
+              branchId,
             );
-            const fileName = `${id}.json`;
-            const filePath = path.join(projectPath, fileName);
-            try {
-              await fs.unlink(filePath);
-              await app.vandcService.deleteFile(filePath, projectPath);
-            } catch (err) {
-              app.log.warn(err, `Failed to remove file ${fileName}`);
+          if (found) {
+            const targetBranchId =
+              resolveTargetBranchId(found.projectId, branchId) ??
+              found.branchId;
+            const projectPath = resolveProjectPath(app, found.projectId);
+            if (projectPath) {
+              await deleteChapterOnBranch(id, targetBranchId, projectPath);
+            } else {
+              app.indexingService.chaptersIndex.deleteChapterFromBranch(
+                id,
+                targetBranchId,
+              );
             }
-            app.indexingService.chaptersIndex.deleteChapterById(id);
             count++;
           }
         }

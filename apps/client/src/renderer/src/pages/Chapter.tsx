@@ -167,7 +167,8 @@ export default function Chapter() {
 
     try {
       await chaptersClient.update(chapterId, {
-        name: trimmedName
+        name: trimmedName,
+        branchId: currentBranch ?? undefined
       });
 
       setChapterName(trimmedName);

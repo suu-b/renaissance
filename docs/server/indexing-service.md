@@ -21,7 +21,7 @@ LEFT JOIN projects p
 LEFT JOIN branches b
     ON b.project_id = p.id
 LEFT JOIN chapters c
-    ON c.project_id = p.id
+    ON c.branch_id = b.id
 WHERE w.id = ?;
 ```
 
@@ -129,29 +129,56 @@ DELETE FROM projects WHERE id = ?;
 ```
 
 #### 3. Chapters
-1. **Get chapter by id**
+1. **Get chapter by id (fallback)**
 ```
-SELECT * FROM chapters WHERE id = ?;
-```
-
-2. **Get chapters by project id**
-```
-SELECT * FROM chapters WHERE project_id = ? ORDER BY created_at ASC
+SELECT * FROM chapters WHERE id = ? LIMIT 1;
 ```
 
-3. **Create chapter**
+2. **Get chapter by id and branch id**
 ```
-INSERT INTO chapters (id, project_id, name, created_at) VALUES (?, ?, ?, ?);
-```
-
-4. **Update chapter name**
-```
-UPDATE chapters SET name = ? WHERE id = ?;
+SELECT * FROM chapters WHERE id = ? AND branch_id = ?;
 ```
 
-5. **Delete chapter by id**
+3. **Get chapters by project id**
 ```
-DELETE FROM chapters WHERE id = ?;
+SELECT * FROM chapters WHERE project_id = ? ORDER BY created_at ASC;
+```
+
+4. **Get chapters by branch id**
+```
+SELECT * FROM chapters WHERE project_id = ? AND branch_id = ? ORDER BY created_at ASC;
+```
+
+5. **Create chapter**
+```
+INSERT INTO chapters (id, branch_id, project_id, name, created_at) VALUES (?, ?, ?, ?, ?);
+```
+
+6. **Update chapter name**
+```
+UPDATE chapters SET name = ? WHERE id = ? AND branch_id = ?;
+```
+
+7. **Delete chapter from branch**
+```
+DELETE FROM chapters WHERE id = ? AND branch_id = ?;
+```
+
+8. **Copy chapters on branch creation**
+```
+INSERT OR IGNORE INTO chapters (id, branch_id, project_id, name, created_at)
+SELECT id, ?, project_id, name, created_at
+FROM chapters
+WHERE branch_id = ?;
+```
+
+9. **Merge chapters into target branch**
+```
+INSERT INTO chapters (id, branch_id, project_id, name, created_at)
+SELECT id, ?, project_id, name, created_at
+FROM chapters
+WHERE branch_id = ?
+ON CONFLICT(id, branch_id) DO UPDATE SET name = excluded.name;
 ```
 
 #### 4. Branches
