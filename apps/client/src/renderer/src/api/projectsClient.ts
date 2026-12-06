@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
+  CommitDiffResponseSchema,
   ProjectSchema,
+  type CommitDiffResponseObject,
   type ProjectObject,
   type CreateProjectRequestObject,
   type UpdateProjectRequestObject,
@@ -93,11 +95,12 @@ export const projectsClient = {
     return request<GitCommit[]>(endpoint, { method: 'GET' });
   },
 
-  async getCommitDiff(id: string, commitHash: string): Promise<{ diff: string }> {
+  async getCommitDiff(id: string, commitHash: string): Promise<CommitDiffResponseObject> {
     const query = new URLSearchParams({ commitHash });
-    return request<{ diff: string }>(
+    const rawData = await request<unknown>(
       `/api/v1/projects/${encodeURIComponent(id)}/diff?${query.toString()}`,
       { method: 'GET' }
     );
+    return CommitDiffResponseSchema.parse(rawData);
   }
 };

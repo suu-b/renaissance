@@ -342,11 +342,11 @@ export async function projectRouter(app: FastifyInstance) {
           return reply.status(404).send(sendError(Errors.PROJECT_NOT_FOUND));
         }
 
-        const diff = await app.vandcService.getCommitDiff(
+        const diffResult = await app.vandcService.getStructuredCommitDiff(
           projectPath,
           commitHash,
         );
-        return reply.status(200).send(sendSuccess({ diff }));
+        return reply.status(200).send(sendSuccess(diffResult));
       } catch (error) {
         app.log.error(error, "Failed to get project commit diff");
         return reply.status(500).send(sendError(Errors.INTERNAL_SERVER_ERROR));

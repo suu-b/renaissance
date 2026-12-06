@@ -1,21 +1,20 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import type { ChapterObject, CommitDiffResponseObject } from '@renaissance/shared';
 import Page from '@renderer/components/layout/Page';
 import BackLink from '@renderer/components/ui/BackLink';
 import Typography from '@renderer/components/ui/Typography';
+import DiffAccordion from '@renderer/components/ui/DiffAccordion';
+import DiffRenderer from '@renderer/components/ui/DiffRenderer';
 import { usePreferences } from '@renderer/context/PreferencesContext';
+import { useProject } from '@renderer/context/ProjectContext';
 import { useToast } from '@renderer/components/ui/Toast';
-import { projectsClient } from '@renderer/api';
+import { chaptersClient, projectsClient } from '@renderer/api';
 
-type CommitDiffData = {
-  diff: string;
-  hash: string;
-  files: string[];
-};
-
-function extractChangedFiles(diff: string): string[] {
-  const matches = diff.matchAll(/^diff --git a\/.+? b\/(.+)$/gm);
-  return Array.from(matches, (m) => m[1]);
+function resolveFileDisplayName(filePath: string, chapterNamesById: Map<string, string>): string {
+  if (filePath === 'README.md') return 'Project Overview';
+  const chapterId = filePath.replace(/\.json$/, '');
+  return chapterNamesById.get(chapterId) ?? filePath;
 }
 
 export default function CommitDiff(): React.JSX.Element {
@@ -24,9 +23,12 @@ export default function CommitDiff(): React.JSX.Element {
     hash: string;
   }>();
   const { contentSize } = usePreferences();
+  const { currentBranch } = useProject();
   const { toast } = useToast();
 
-  const [diffData, setDiffData] = useState<CommitDiffData | null>(null);
+  const [diffData, setDiffData] = useState<CommitDiffResponseObject | null>(null);
+  const [chapterNamesById, setChapterNamesById] = useState<Map<string, string>>(new Map());
+  const [expandedFile, setExpandedFile] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -40,17 +42,16 @@ export default function CommitDiff(): React.JSX.Element {
       setLoading(true);
 
       try {
-        const result = await projectsClient.getCommitDiff(projectId, hash);
+        const [diffResult, chapterList] = await Promise.all([
+          projectsClient.getCommitDiff(projectId, hash),
+          chaptersClient
+            .list(projectId, currentBranch || undefined)
+            .catch((): ChapterObject[] => [])
+        ]);
 
-        if (!result || !result.diff) {
-          throw new Error('No diff data received');
-        }
-
-        setDiffData({
-          diff: result.diff,
-          hash,
-          files: extractChangedFiles(result.diff)
-        });
+        setDiffData(diffResult);
+        setExpandedFile(diffResult.files[0]?.filePath ?? null);
+        setChapterNamesById(new Map(chapterList.map((ch) => [ch.id, ch.name])));
       } catch (error) {
         console.error('Failed to fetch commit diff:', error);
         toast.error(error instanceof Error ? error.message : 'Failed to load commit diff');
@@ -59,87 +60,63 @@ export default function CommitDiff(): React.JSX.Element {
       }
     };
 
-    fetchDiff();
-  }, [projectId, hash, toast]);
+    void fetchDiff();
+  }, [projectId, hash, currentBranch, toast]);
 
-  const parseDiff = (diff: string): Array<{ type: string; content: string; key: number }> => {
-    const lines = diff.split('\n');
-    const parsedLines = lines.map((line, index) => {
-      const trimmedLine = line.trim();
-      if (
-        trimmedLine.startsWith('commit ') ||
-        trimmedLine.startsWith('Author:') ||
-        trimmedLine.startsWith('Date:') ||
-        trimmedLine.startsWith('+++') ||
-        trimmedLine.startsWith('---') ||
-        trimmedLine.startsWith('@@')
-      ) {
-        return { type: 'header', content: line, key: index };
-      } else if (trimmedLine.startsWith('+') && !trimmedLine.startsWith('+++')) {
-        return { type: 'addition', content: line, key: index };
-      } else if (trimmedLine.startsWith('-') && !trimmedLine.startsWith('---')) {
-        return { type: 'deletion', content: line, key: index };
-      } else {
-        return { type: 'context', content: line, key: index };
-      }
-    });
-    return parsedLines;
-  };
+  const formattedDate = diffData?.date ? new Date(diffData.date).toLocaleString() : null;
 
   return (
     <Page variant={contentSize}>
-      <div className="mb-6">
+      <div className="mb-8">
         <BackLink fallbackPath={`/project/${projectId}`} />
       </div>
 
-      <div className="mb-6">
+      <div className="mb-10">
         <Typography variant="h2" className="text-foreground">
-          Milestone Diff
+          {diffData?.message || 'Milestone Changes'}
         </Typography>
-        <Typography variant="small" className="text-muted-foreground mt-1">
-          {hash ? `Milestone: ${hash.slice(0, 8)}...` : 'Unknown commit'}
+        <Typography variant="small" className="text-foreground/50 mt-2">
+          {formattedDate && formattedDate !== 'Invalid Date'
+            ? formattedDate
+            : hash
+              ? `Milestone ${hash.slice(0, 8)}`
+              : 'Milestone details'}
         </Typography>
       </div>
 
       {loading && (
-        <div className="py-10 text-center text-muted-foreground">Loading milestone diff...</div>
+        <div className="py-12 text-center text-muted-foreground">Loading milestone changes...</div>
       )}
 
       {!loading && !diffData && (
-        <div className="py-10 text-center text-muted-foreground">No diff data available.</div>
+        <div className="py-12 text-center text-muted-foreground">No changes available.</div>
       )}
 
       {!loading && diffData && (
-        <div className="space-y-4">
-          <div className="rounded-lg border border-foreground/15 bg-background overflow-hidden">
-            <div className="border-b border-foreground/10 bg-muted/30 px-4 py-3">
-              <Typography variant="small" className="text-foreground/70">
-                {diffData.files.length > 0
-                  ? `Files: ${diffData.files.join(', ')}`
-                  : `Commit: ${diffData.hash.slice(0, 8)}`}
+        <div className="space-y-4 pb-12">
+          {diffData.files.length === 0 ? (
+            <div className="py-4">
+              <DiffRenderer rawDiff={diffData.diff} />
+            </div>
+          ) : (
+            <>
+              <Typography variant="muted">
+                {diffData.files.length} {diffData.files.length === 1 ? 'file' : 'files'} changed
               </Typography>
-            </div>
-            <div className="p-4 max-h-[600px] overflow-auto">
-              <div className="font-mono text-sm whitespace-pre-wrap">
-                {parseDiff(diffData.diff).map((line) => (
-                  <div
-                    key={line.key}
-                    className={`py-0.5 px-1 ${
-                      line.type === 'addition'
-                        ? 'bg-green-50 text-green-700'
-                        : line.type === 'deletion'
-                          ? 'bg-red-50 text-red-700'
-                          : line.type === 'header'
-                            ? 'bg-blue-50 text-blue-700 font-semibold'
-                            : 'text-foreground/80'
-                    }`}
-                  >
-                    {line.content || '\u00A0'}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+
+              <DiffAccordion
+                items={diffData.files.map((file) => ({
+                  id: file.filePath,
+                  title: resolveFileDisplayName(file.filePath, chapterNamesById),
+                  status: file.status,
+                  diff: file
+                }))}
+                expandedId={expandedFile}
+                onToggle={(id) => setExpandedFile((prev) => (prev === id ? null : id))}
+                contentClassName="px-5 pb-6 pt-2"
+              />
+            </>
+          )}
         </div>
       )}
     </Page>

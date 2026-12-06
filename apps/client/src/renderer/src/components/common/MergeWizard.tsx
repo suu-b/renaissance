@@ -1,14 +1,10 @@
 import { useEffect, useState } from 'react';
-import {
-  FiArrowRight,
-  FiCheckCircle,
-  FiGitBranch,
-  FiLoader,
-  FiXCircle
-} from 'react-icons/fi';
+import { FiArrowRight, FiCheckCircle, FiGitBranch, FiLoader, FiXCircle } from 'react-icons/fi';
+import type { FileDiffObject } from '@renaissance/shared';
 import Wizard, { type WizardStep } from '../ui/Wizard';
 import Typography from '../ui/Typography';
 import Input from '../ui/Input';
+import DiffAccordion from '../ui/DiffAccordion';
 import { useToast } from '../ui/Toast';
 import { useProject } from '../../context/ProjectContext';
 import { branchesClient } from '../../api';
@@ -36,9 +32,14 @@ export default function MergeWizard({
   const [activeStepId, setActiveStepId] = useState('confirm');
   const [selectedChapter, setSelectedChapter] = useState<string | null>(null);
   const [changedFiles, setChangedFiles] = useState<
-    Array<{ filePath: string; chapterId: string; chapterName: string }>
+    Array<{
+      filePath: string;
+      chapterId: string;
+      chapterName: string;
+      status?: FileDiffObject['status'];
+    }>
   >([]);
-  const [fileDiffs, setFileDiffs] = useState<Array<{ filePath: string; diff: string }>>([]);
+  const [fileDiffs, setFileDiffs] = useState<FileDiffObject[]>([]);
   const [mergeError, setMergeError] = useState<string | null>(null);
   const [mergeMessage, setMergeMessage] = useState('');
 
@@ -65,56 +66,6 @@ export default function MergeWizard({
     onClose();
   };
 
-  const renderDiffLine = (line: string, index: number) => {
-    if (line.startsWith('diff --git')) {
-      return (
-        <div key={index} className="text-blue-600 font-semibold py-0.5">
-          {line}
-        </div>
-      );
-    }
-    if (line.startsWith('index ')) {
-      return (
-        <div key={index} className="text-gray-500 py-0.5">
-          {line}
-        </div>
-      );
-    }
-    if (line.startsWith('---') || line.startsWith('+++')) {
-      return (
-        <div key={index} className="text-gray-600 py-0.5">
-          {line}
-        </div>
-      );
-    }
-    if (line.startsWith('@@')) {
-      return (
-        <div key={index} className="text-purple-600 font-semibold py-0.5">
-          {line}
-        </div>
-      );
-    }
-    if (line.startsWith('+')) {
-      return (
-        <div key={index} className="text-green-600 bg-green-50 py-0.5 px-1">
-          {line}
-        </div>
-      );
-    }
-    if (line.startsWith('-')) {
-      return (
-        <div key={index} className="text-red-600 bg-red-50 py-0.5 px-1">
-          {line}
-        </div>
-      );
-    }
-    return (
-      <div key={index} className="py-0.5">
-        {line}
-      </div>
-    );
-  };
-
   const steps: WizardStep[] = [
     {
       id: 'confirm',
@@ -135,17 +86,21 @@ export default function MergeWizard({
             target: branchName
           });
 
+          const diffs = result.diffs || [];
           const files = (result.changedFiles || []).map((filePath: string) => {
             const chapterId = filePath.replace(/\.json$/, '');
             const matchedChapter = chapters.find((ch) => ch.id === chapterId);
+            const matchedDiff = diffs.find((d) => d.filePath === filePath);
+            const fallbackName = filePath === 'README.md' ? 'Project Overview' : filePath;
             return {
               filePath,
               chapterId,
-              chapterName: matchedChapter?.name ?? filePath
+              chapterName: matchedChapter?.name ?? fallbackName,
+              status: matchedDiff?.status
             };
           });
           setChangedFiles(files);
-          setFileDiffs(result.diffs || []);
+          setFileDiffs(diffs);
           setSelectedChapter(files[0]?.chapterId ?? null);
 
           if (files.length === 0) {
@@ -160,10 +115,10 @@ export default function MergeWizard({
         }
       },
       content: (
-        <div className="flex flex-col items-center py-4">
-          <div className="flex items-center gap-4 mb-6">
+        <div className="flex flex-col items-center py-6">
+          <div className="flex items-center gap-6 mb-8">
             <div className="flex flex-col items-center">
-              <div className="w-16 h-16 rounded-full bg-foreground/10 border border-foreground/30 flex items-center justify-center mb-2">
+              <div className="w-16 h-16 rounded-full bg-foreground/[0.06] flex items-center justify-center mb-2.5">
                 <FiGitBranch className="text-foreground text-xl" />
               </div>
               <Typography variant="small" className="text-muted-foreground">
@@ -171,10 +126,10 @@ export default function MergeWizard({
               </Typography>
             </div>
 
-            <FiArrowRight className="text-foreground text-2xl" />
+            <FiArrowRight className="text-foreground/60 text-2xl" />
 
             <div className="flex flex-col items-center">
-              <div className="w-16 h-16 rounded-full bg-primary/20 border border-primary flex items-center justify-center mb-2">
+              <div className="w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center mb-2.5">
                 <FiGitBranch className="text-foreground text-xl" />
               </div>
               <Typography variant="small" className="text-muted-foreground">
@@ -228,8 +183,8 @@ export default function MergeWizard({
         }
       },
       content: (
-        <div>
-          <div className="mb-4 space-y-4">
+        <div className="space-y-6">
+          <div className="space-y-4">
             <div className="space-y-2">
               <label htmlFor="merge-message" className="block text-sm font-medium text-foreground">
                 Merge Message (optional)
@@ -243,81 +198,35 @@ export default function MergeWizard({
                 className="w-full"
               />
 
-              <Typography variant="small" className="text-muted-foreground">
+              <Typography variant="small" className="text-foreground/50">
                 Leave empty to use default message
               </Typography>
             </div>
 
             <Typography variant="muted">
-              Found {changedFiles.length} {changedFiles.length === 1 ? 'file' : 'files'} with
-              changes:
+              {changedFiles.length} {changedFiles.length === 1 ? 'chapter' : 'chapters'} changed
             </Typography>
           </div>
 
-          <div className="space-y-2 max-h-80 overflow-y-auto mb-4">
-            {changedFiles.map((file) => (
-              <div
-                key={file.chapterId}
-                className="border border-foreground/20 rounded-lg overflow-hidden bg-background"
-              >
-                <button
-                  type="button"
-                  onClick={() =>
-                    setSelectedChapter(selectedChapter === file.chapterId ? null : file.chapterId)
-                  }
-                  className={`w-full p-4 flex items-center justify-between transition-colors text-left ${
-                    selectedChapter === file.chapterId
-                      ? 'bg-foreground/10'
-                      : 'hover:bg-foreground/5'
-                  }`}
-                >
-                  <div className="flex flex-col">
-                    <Typography variant="p" className="font-medium">
-                      {file.chapterName}
-                    </Typography>
-                    <Typography variant="small" className="text-muted-foreground">
-                      Modified in branch
-                    </Typography>
-                  </div>
+          <DiffAccordion
+            items={changedFiles.map((file) => ({
+              id: file.chapterId,
+              title: file.chapterName,
+              status: file.status ?? 'modified',
+              diff: fileDiffs.find((d) => d.filePath === file.filePath)
+            }))}
+            expandedId={selectedChapter}
+            onToggle={(id) => setSelectedChapter((prev) => (prev === id ? null : id))}
+            listClassName="max-h-96 overflow-y-auto pr-1"
+            contentClassName="px-5 pb-5 pt-2 max-h-72 overflow-y-auto"
+            missingDiffMessage="No diff available"
+          />
 
-                  <div
-                    className={`w-2 h-2 rounded-full transition-transform ${
-                      selectedChapter === file.chapterId
-                        ? 'rotate-90 bg-foreground'
-                        : 'bg-foreground/30'
-                    }`}
-                  />
-                </button>
-
-                {selectedChapter === file.chapterId && (
-                  <div className="border-t border-foreground/20 bg-foreground/[0.02] p-4">
-                    {(() => {
-                      const diff = fileDiffs.find((d) => d.filePath === file.filePath)?.diff;
-
-                      if (!diff) {
-                        return (
-                          <div className="text-sm text-muted-foreground">No diff available</div>
-                        );
-                      }
-
-                      return (
-                        <div className="font-mono text-sm bg-background/50 p-3 rounded border border-foreground/10 overflow-x-auto">
-                          {diff.split('\n').map(renderDiffLine)}
-                        </div>
-                      );
-                    })()}
-                  </div>
-                )}
-              </div>
-            ))}
+          <div className="pt-1">
+            <Typography variant="small" className="text-foreground/75 font-medium">
+              This action cannot be undone once merged.
+            </Typography>
           </div>
-
-          <Typography variant="small" className="text-foreground font-semibold">
-            This action is not reversible
-          </Typography>
-          <Typography variant="muted">
-            Please review all changes before continuing.
-          </Typography>
         </div>
       )
     },

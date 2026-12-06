@@ -93,9 +93,18 @@ export type GetBranchDiffRequestObject = z.infer<
   typeof GetBranchDiffRequestSchema
 >;
 
+export const DiffFileStatusSchema = z.enum(["added", "modified", "deleted"]);
+
+export type DiffFileStatus = z.infer<typeof DiffFileStatusSchema>;
+
 export const FileDiffSchema = z.object({
   filePath: z.string(),
   diff: z.string(),
+  status: DiffFileStatusSchema.optional(),
+  beforeContent: z.array(z.any()).nullable().optional(),
+  afterContent: z.array(z.any()).nullable().optional(),
+  beforeText: z.string().nullable().optional(),
+  afterText: z.string().nullable().optional(),
 });
 
 export type FileDiffObject = z.infer<typeof FileDiffSchema>;
@@ -107,6 +116,18 @@ export const GetBranchDiffResponseSchema = z.object({
 
 export type GetBranchDiffResponseObject = z.infer<
   typeof GetBranchDiffResponseSchema
+>;
+
+export const CommitDiffResponseSchema = z.object({
+  hash: z.string(),
+  message: z.string(),
+  date: z.string().optional(),
+  files: z.array(FileDiffSchema),
+  diff: z.string(),
+});
+
+export type CommitDiffResponseObject = z.infer<
+  typeof CommitDiffResponseSchema
 >;
 
 export const MergeBranchRequestSchema = z.object({

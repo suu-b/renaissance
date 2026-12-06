@@ -8,7 +8,12 @@ import { promisify } from "util";
 import { promises as fs } from "fs";
 import path from "path";
 
-import { GitCommit } from "@renaissance/shared";
+import {
+  CommitDiffResponseObject,
+  DiffFileStatus,
+  FileDiffObject,
+  GitCommit,
+} from "@renaissance/shared";
 
 // Project Modules
 // vandc-service is the interface for the versioning and collaboration service
@@ -392,6 +397,140 @@ export class GitProvider implements VandcService {
     }
   }
 
+  private async readBlobAtRef(
+    ref: string,
+    filePath: string,
+    cwd: string,
+  ): Promise<string | null> {
+    try {
+      const { stdout } = await execFileAsync(
+        this.gitPath,
+        ["show", `${ref}:${filePath}`],
+        { cwd },
+      );
+      return stdout;
+    } catch {
+      return null;
+    }
+  }
+
+  private parseBlobForDiff(
+    raw: string | null,
+    filePath: string,
+  ): { content: unknown[] | null; text: string | null } {
+    if (raw === null) {
+      return { content: null, text: null };
+    }
+    if (filePath.endsWith(".json")) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return { content: parsed, text: null };
+        }
+      } catch {
+        // Fall back to raw text if file is not a Slate array
+      }
+    }
+    return { content: null, text: raw };
+  }
+
+  private mapGitStatus(code: string): DiffFileStatus {
+    if (code.startsWith("A")) return "added";
+    if (code.startsWith("D")) return "deleted";
+    return "modified";
+  }
+
+  async getStructuredCommitDiff(
+    repoPath: string,
+    hash: string,
+  ): Promise<CommitDiffResponseObject> {
+    const cwd = repoPath || this.repoPath;
+    const [metaOut, rawDiff] = await Promise.all([
+      execFileAsync(
+        this.gitPath,
+        ["show", "-s", "--format=%s%x1f%aI", hash],
+        { cwd },
+      ),
+      this.getCommitDiff(cwd, hash),
+    ]);
+
+    const [rawMessage = "", rawDate] = metaOut.stdout.trim().split("\x1f");
+    const message = rawMessage.trim() || `Milestone ${hash.slice(0, 7)}`;
+
+    let hasParent = false;
+    try {
+      await execFileAsync(this.gitPath, ["rev-parse", "--verify", `${hash}^`], {
+        cwd,
+      });
+      hasParent = true;
+    } catch {
+      hasParent = false;
+    }
+
+    const { stdout: treeOut } = await execFileAsync(
+      this.gitPath,
+      [
+        "-c",
+        "core.quotePath=false",
+        "diff-tree",
+        "--no-commit-id",
+        "--no-renames",
+        "--name-status",
+        "-r",
+        "--root",
+        hash,
+      ],
+      { cwd },
+    );
+
+    const files: FileDiffObject[] = [];
+    for (const line of treeOut.trim().split("\n").filter(Boolean)) {
+      const match = /^([AMDRC]\d*)\t(.+)$/.exec(line);
+      if (!match) continue;
+      const [, statusCode, filePath] = match;
+      const status = this.mapGitStatus(statusCode);
+
+      const [beforeRaw, afterRaw, fileDiffOut] = await Promise.all([
+        hasParent && status !== "added"
+          ? this.readBlobAtRef(`${hash}^`, filePath, cwd)
+          : Promise.resolve(null),
+        status !== "deleted"
+          ? this.readBlobAtRef(hash, filePath, cwd)
+          : Promise.resolve(null),
+        hasParent
+          ? execFileAsync(
+              this.gitPath,
+              ["diff", "--no-renames", `${hash}^`, hash, "--", filePath],
+              { cwd },
+            )
+              .then((res) => res.stdout)
+              .catch(() => rawDiff)
+          : Promise.resolve(rawDiff),
+      ]);
+
+      const beforeParsed = this.parseBlobForDiff(beforeRaw, filePath);
+      const afterParsed = this.parseBlobForDiff(afterRaw, filePath);
+
+      files.push({
+        filePath,
+        status,
+        diff: fileDiffOut,
+        beforeContent: beforeParsed.content,
+        afterContent: afterParsed.content,
+        beforeText: beforeParsed.text,
+        afterText: afterParsed.text,
+      });
+    }
+
+    return {
+      hash,
+      message,
+      date: rawDate?.trim() || undefined,
+      files,
+      diff: rawDiff,
+    };
+  }
+
   async createBranch(branchName: string, repoPath?: string): Promise<void> {
     try {
       const cwd = repoPath || this.repoPath;
@@ -480,32 +619,89 @@ export class GitProvider implements VandcService {
     targetBranch: string,
     filePaths: string[],
     repoPath?: string,
-  ): Promise<Array<{ filePath: string; diff: string }>> {
+  ): Promise<FileDiffObject[]> {
     try {
       const cwd = repoPath || this.repoPath;
-      const diffs: Array<{ filePath: string; diff: string }> = [];
+      const diffs: FileDiffObject[] = [];
+
+      let mergeBase = targetBranch;
+      try {
+        const { stdout: baseOut } = await execFileAsync(
+          this.gitPath,
+          ["merge-base", targetBranch, sourceBranch],
+          { cwd },
+        );
+        if (baseOut.trim()) {
+          mergeBase = baseOut.trim();
+        }
+      } catch {
+        // Fallback to targetBranch ref
+      }
+
+      const statusMap = new Map<string, DiffFileStatus>();
+      try {
+        const { stdout: statusOut } = await execFileAsync(
+          this.gitPath,
+          [
+            "-c",
+            "core.quotePath=false",
+            "diff",
+            "--no-renames",
+            "--name-status",
+            `${targetBranch}...${sourceBranch}`,
+          ],
+          { cwd },
+        );
+        for (const line of statusOut.trim().split("\n").filter(Boolean)) {
+          const match = /^([AMDRC]\d*)\t(.+)$/.exec(line);
+          if (match) {
+            statusMap.set(match[2], this.mapGitStatus(match[1]));
+          }
+        }
+      } catch {
+        // Fallback to modified
+      }
 
       for (const filePath of filePaths) {
+        const status = statusMap.get(filePath) ?? "modified";
         try {
-          const { stdout } = await execFileAsync(
-            this.gitPath,
-            [
-              "diff",
-              "--no-renames",
-              `${targetBranch}...${sourceBranch}`,
-              "--",
-              filePath,
-            ],
-            { cwd },
-          );
+          const [diffResult, beforeRaw, afterRaw] = await Promise.all([
+            execFileAsync(
+              this.gitPath,
+              [
+                "diff",
+                "--no-renames",
+                `${targetBranch}...${sourceBranch}`,
+                "--",
+                filePath,
+              ],
+              { cwd },
+            ),
+            status !== "added"
+              ? this.readBlobAtRef(mergeBase, filePath, cwd)
+              : Promise.resolve(null),
+            status !== "deleted"
+              ? this.readBlobAtRef(sourceBranch, filePath, cwd)
+              : Promise.resolve(null),
+          ]);
+
+          const beforeParsed = this.parseBlobForDiff(beforeRaw, filePath);
+          const afterParsed = this.parseBlobForDiff(afterRaw, filePath);
+
           diffs.push({
             filePath,
-            diff: stdout,
+            status,
+            diff: diffResult.stdout,
+            beforeContent: beforeParsed.content,
+            afterContent: afterParsed.content,
+            beforeText: beforeParsed.text,
+            afterText: afterParsed.text,
           });
         } catch (error) {
           console.error(`Failed to get diff for file ${filePath}:`, error);
           diffs.push({
             filePath,
+            status,
             diff: "",
           });
         }

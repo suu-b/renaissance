@@ -1,4 +1,8 @@
-import { GitCommit } from "@renaissance/shared";
+import {
+  CommitDiffResponseObject,
+  FileDiffObject,
+  GitCommit,
+} from "@renaissance/shared";
 
 /**
  * VandC Service is an interface for the versioning and collaboration service.
@@ -45,6 +49,11 @@ export interface VandcService {
 
   getCommitDiff(filePath: string, hash: string): Promise<string>;
 
+  getStructuredCommitDiff(
+    repoPath: string,
+    hash: string,
+  ): Promise<CommitDiffResponseObject>;
+
   // Branch management methods
   createBranch(branchName: string, repoPath?: string): Promise<void>;
 
@@ -65,7 +74,7 @@ export interface VandcService {
     targetBranch: string,
     filePaths: string[],
     repoPath?: string,
-  ): Promise<Array<{ filePath: string; diff: string }>>;
+  ): Promise<FileDiffObject[]>;
 
   // Branch merge methods
   mergeBranches(
