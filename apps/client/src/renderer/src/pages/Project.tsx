@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FiPlus, FiUser } from 'react-icons/fi';
+import { FiCalendar, FiClock, FiInfo, FiPlus, FiUser } from 'react-icons/fi';
+import { LuHistory } from 'react-icons/lu';
 
 import Page from '../components/layout/Page';
 import Typography from '../components/ui/Typography';
@@ -22,7 +23,6 @@ import SearchableDropdown from '../components/ui/SearchableDropdown';
 
 import { useProject } from '../context/ProjectContext';
 import { useBreadcrumb } from '../context/BreadcrumbContext';
-import { usePreferences } from '../context/PreferencesContext';
 import { useWorkspace } from '../context/WorkspaceContext';
 
 import { projectsClient } from '../api';
@@ -48,7 +48,6 @@ export default function Project() {
     switchBranch
   } = useProject();
   const { setBreadcrumbs } = useBreadcrumb();
-  const { contentSize } = usePreferences();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -62,6 +61,8 @@ export default function Project() {
   const [creatingBranch, setCreatingBranch] = useState(false);
   const [showMergeWizard, setShowMergeWizard] = useState(false);
   const [showCreateChapterWizard, setShowCreateChapterWizard] = useState(false);
+  const [showInfoPopover, setShowInfoPopover] = useState(false);
+  const [showHistoryPopover, setShowHistoryPopover] = useState(false);
 
   // Ensure the default branch is always in the dropdown options.
   // If it is missing from the server response (e.g. still loading), we do not
@@ -216,11 +217,8 @@ export default function Project() {
   };
 
   return (
-    <Page
-      variant={contentSize}
-      className={contentSize === 'wide' ? 'flex gap-6 items-start' : 'flex flex-col gap-6'}
-    >
-      <div className={contentSize === 'wide' ? 'flex-1 min-w-0' : 'w-full'}>
+    <Page className="flex flex-col gap-6">
+      <div className="w-full">
         <div className="mb-4 flex justify-between items-center">
           <div>
             <BackLink fallbackPath="/dashboard" />
@@ -237,10 +235,115 @@ export default function Project() {
         </div>
 
         <div className="mb-6">
-          <div className="flex justify-between items-center gap-4">
-            <Typography variant="h1">{project?.name}</Typography>
+          <div className="flex justify-between items-start gap-4">
+            <Typography variant="h1" className="min-w-0">
+              {project?.name}
+            </Typography>
 
-            <div className="flex gap-3 justify-center items-center shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0 mt-1">
+              <div
+                className="relative"
+                onMouseEnter={() => setShowInfoPopover(true)}
+                onMouseLeave={() => setShowInfoPopover(false)}
+              >
+                <button
+                  type="button"
+                  aria-expanded={showInfoPopover}
+                  aria-label="Project details"
+                  title="Project details"
+                  className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                    showInfoPopover
+                      ? 'bg-foreground/10 text-foreground'
+                      : 'text-foreground/40 hover:bg-foreground/8 hover:text-foreground'
+                  }`}
+                >
+                  <FiInfo className="w-3.5 h-3.5" />
+                </button>
+
+                {showInfoPopover && (
+                  <div className="absolute right-0 top-full pt-1.5 z-50">
+                    <div
+                      role="dialog"
+                      aria-label="Project details"
+                      className="w-64 rounded-md border border-foreground/15 bg-background p-4 shadow-md space-y-2.5"
+                    >
+                      <div className="flex items-center gap-2.5 text-foreground/65">
+                        <FiUser className="w-3.5 h-3.5 shrink-0" />
+                        <Typography variant="small">
+                          Owner{' '}
+                          <span className="font-semibold text-foreground/90">
+                            {project?.user.displayName || 'Unknown'}
+                          </span>
+                        </Typography>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 text-foreground/65">
+                        <FiCalendar className="w-3.5 h-3.5 shrink-0" />
+                        <Typography variant="small">
+                          Created{' '}
+                          <span className="font-semibold text-foreground/90">
+                            {project?.createdAt
+                              ? new Date(project.createdAt).toLocaleDateString()
+                              : 'Unknown'}
+                          </span>
+                        </Typography>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 text-foreground/65">
+                        <FiClock className="w-3.5 h-3.5 shrink-0" />
+                        <Typography variant="small">
+                          Updated{' '}
+                          <span className="font-semibold text-foreground/90">
+                            {project?.updatedAt
+                              ? new Date(project.updatedAt).toLocaleDateString()
+                              : 'Unknown'}
+                          </span>
+                        </Typography>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div
+                className="relative"
+                onMouseEnter={() => setShowHistoryPopover(true)}
+                onMouseLeave={() => setShowHistoryPopover(false)}
+              >
+                <button
+                  type="button"
+                  onClick={() => setShowHistoryPopover((prev) => !prev)}
+                  aria-expanded={showHistoryPopover}
+                  aria-label="Commit stream"
+                  title="History stream"
+                  className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
+                    showHistoryPopover
+                      ? 'bg-foreground/10 text-foreground'
+                      : 'text-foreground/40 hover:bg-foreground/8 hover:text-foreground'
+                  }`}
+                >
+                  <LuHistory className="w-3.5 h-3.5" />
+                </button>
+
+                {showHistoryPopover && (
+                  <div className="absolute right-0 top-full pt-1.5 z-50">
+                    <div className="w-80 max-w-[calc(100vw-3rem)] rounded-md border border-foreground/15 bg-background p-3 shadow-md">
+                      <Stream history={history} projectId={project?.id} className="pt-0" />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <Typography variant="p" className="mt-2">
+            {project?.description || 'No description available.'}
+          </Typography>
+        </div>
+
+        <div className="mb-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex gap-3 items-center flex-wrap">
               <SearchableDropdown
                 options={allBranches.map((branch) => branch.name)}
                 value={allBranches.find((branch) => branch.id === currentBranch)?.name}
@@ -264,57 +367,19 @@ export default function Project() {
                 showNew={false}
               />
             </div>
+
+            <Button variant="primary" size="md" onClick={() => setShowCreateChapterWizard(true)}>
+              <FiPlus /> New Chapter
+            </Button>
           </div>
 
-          <Typography variant="p" className='mt-2'>
-            {project?.description || 'No description available.'}
-          </Typography>
-
-          <div className="mt-4 pt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
-            <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-full bg-foreground/10 flex items-center justify-center shrink-0">
-                <FiUser className="text-foreground/60 text-xs" />
-              </div>
-              <Typography variant="small" className="text-foreground/60">
-                Owner{' '}
-                <span className="font-semibold text-foreground/85">
-                  {project?.user.displayName || 'Unknown'}
-                </span>
-              </Typography>
-            </div>
-
-            <Typography variant="small" className="text-foreground/60">
-              Created{' '}
-              <span className="font-semibold text-foreground/85">
-                {project?.createdAt ? new Date(project.createdAt).toLocaleDateString() : 'Unknown'}
-              </span>
-            </Typography>
-
-            <Typography variant="small" className="text-foreground/60">
-              Last updated{' '}
-              <span className="font-semibold text-foreground/85">
-                {project?.updatedAt ? new Date(project.updatedAt).toLocaleDateString() : 'Unknown'}
-              </span>
-            </Typography>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 mb-4">
           <SearchBar
             placeholder="Search chapters..."
             size="md"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="flex-1"
+            className="w-full"
           />
-
-          <Button
-            variant="primary"
-            size="md"
-            onClick={() => setShowCreateChapterWizard(true)}
-          >
-            <FiPlus /> New Chapter
-          </Button>
         </div>
 
         <ChapterList
@@ -325,14 +390,6 @@ export default function Project() {
           searchTerm={searchTerm}
           onBulkDelete={handleBulkDeleteChaptersWithConfirm}
         />
-      </div>
-
-      <div
-        className={
-          contentSize === 'wide' ? 'w-[30%] min-w-[240px] max-w-sm shrink-0' : 'w-full'
-        }
-      >
-        <Stream history={history} projectId={project?.id} className="mb-4" />
       </div>
 
       <Modal

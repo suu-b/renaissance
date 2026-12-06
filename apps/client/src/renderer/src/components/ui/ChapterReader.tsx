@@ -11,6 +11,7 @@ type EditorNode = {
 
 type ChapterReaderProps = {
   title: string;
+  branchName?: string;
   content: EditorNode[];
   onPrevious?: () => void;
   onNext?: () => void;
@@ -20,6 +21,7 @@ type ChapterReaderProps = {
 
 export default function ChapterReader({
   title,
+  branchName,
   content,
   onPrevious,
   onNext,
@@ -28,11 +30,15 @@ export default function ChapterReader({
 }: ChapterReaderProps): React.JSX.Element {
   return (
     <div className={`max-w-3xl mx-auto ${className ?? ''}`}>
-      {/* Chapter Header */}
       <div className="mb-8">
-        <Typography variant="h1" className="mb-4">
-          {title}
-        </Typography>
+        <div className="mb-4 flex items-start min-w-0">
+          {branchName && (
+            <span className="text-sm text-foreground/80 pt-1 shrink-0">{branchName}/</span>
+          )}
+          <Typography variant="h1" className="min-w-0">
+            {title}
+          </Typography>
+        </div>
         <div className="flex items-center gap-3">
           <Button
             variant="ghost"

@@ -9,14 +9,12 @@ import CommitDiff from './pages/CommitDiff';
 
 import TopBar from './components/common/TopBar';
 import Sidebar, { SidebarItem } from './components/common/Sidebar';
+import StickyNotesBoard from './components/common/StickyNotesBoard';
 import Project from './pages/Project';
 import Projects from './pages/Projects';
 import Chapter from './pages/Chapter';
 import ProjectLayout from './pages/ProjectLayout';
-import {
-  BreadcrumbProvider,
-  useBreadcrumb
-} from './context/BreadcrumbContext';
+import { BreadcrumbProvider, useBreadcrumb } from './context/BreadcrumbContext';
 import { config } from './config';
 
 function App(): React.JSX.Element {
@@ -120,19 +118,22 @@ function AppContent({
         {config.ENABLE_NAVIGATION && (
           <Sidebar items={sidebarItems} isExpanded={isSidebarExpanded} />
         )}
-        <main className="flex-1 overflow-auto transition-all duration-500 ease-in-out">
-          <Routes>
-            <Route path="/" element={<Welcome />} />
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/projects" element={<Projects />} />
-            <Route path="/my-projects" element={<Projects />} />
-            <Route path="/project/:projectId" element={<ProjectLayout />}>
-              <Route index element={<Project />} />
-              <Route path="chapter/:chapterId" element={<Chapter />} />
-              <Route path="diff/:hash" element={<CommitDiff />} />
-            </Route>
-          </Routes>
-        </main>
+        <div className="relative flex-1 flex overflow-hidden">
+          <StickyNotesBoard />
+          <div className="flex-1 overflow-auto transition-all duration-500 ease-in-out">
+            <Routes>
+              <Route path="/" element={<Welcome />} />
+              <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/projects" element={<Projects />} />
+              <Route path="/my-projects" element={<Projects />} />
+              <Route path="/project/:projectId" element={<ProjectLayout />}>
+                <Route index element={<Project />} />
+                <Route path="chapter/:chapterId" element={<Chapter />} />
+                <Route path="diff/:hash" element={<CommitDiff />} />
+              </Route>
+            </Routes>
+          </div>
+        </div>
       </div>
     </div>
   );

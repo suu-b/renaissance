@@ -5,8 +5,8 @@ import { LuUserRound } from 'react-icons/lu';
 import { config } from '../../config';
 
 import Image from '../ui/Image';
-import Typography from '../ui/Typography';
 import Button from '../ui/Button';
+import Logo from '../ui/Logo';
 import ControlPanel from './ControlPanel';
 import UserProfilePopover from '../ui/UserProfilePopover';
 import PreferencesPopover from '../ui/PreferencesPopover';
@@ -38,9 +38,7 @@ export default function TopBar({ onMenuClick }: TopBarProps): React.JSX.Element 
             <FiMenu className="text-lg" />
           </button>
         )}
-        <Typography variant="h3" className="shrink-0">
-          Renaissance
-        </Typography>
+        <Logo size="md" />
         <div className="flex items-center gap-1.5 shrink-0">
           <WorkspaceSwitcher />
           <CreateWorkspacePopover />

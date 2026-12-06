@@ -10,7 +10,6 @@ import Input from '@renderer/components/ui/Input';
 import { useToast } from '@renderer/components/ui/Toast';
 import { useProject } from '@renderer/context/ProjectContext';
 import { useBreadcrumb } from '@renderer/context/BreadcrumbContext';
-import { usePreferences } from '@renderer/context/PreferencesContext';
 import { chaptersClient } from '@renderer/api';
 
 type EditorNode = {
@@ -32,7 +31,6 @@ export default function Chapter() {
   const { getPreviousChapter, getNextChapter, deleteChapter, project, currentBranch, branches } =
     useProject();
   const { setBreadcrumbs } = useBreadcrumb();
-  const { contentSize } = usePreferences();
 
   const [content, setContent] = useState<EditorNode[]>([]);
   const [loading, setLoading] = useState(true);
@@ -271,13 +269,10 @@ export default function Chapter() {
   };
 
   return (
-    <Page variant={contentSize} className="min-h-[70vh]">
-      <div className="mb-6 flex items-start justify-between">
+    <Page className="min-h-[70vh]">
+      <div className="flex items-start justify-between mb-6">
         <div>
           <BackLink fallbackPath={`/project/${projectId}`} />
-          <div className="mt-2 text-sm text-muted-foreground">
-            Branch: <span className="font-medium text-foreground">{currentBranchName}</span>
-          </div>
         </div>
 
         <div className="relative">
@@ -387,12 +382,14 @@ export default function Chapter() {
       ) : isWriteMode ? (
         <ChapterWriteView
           title={chapterName || 'Chapter'}
+          branchName={currentBranchName}
           initialValue={content}
           onChange={handleContentChange}
         />
       ) : (
         <ChapterReader
           title={chapterName || 'Chapter'}
+          branchName={currentBranchName}
           content={content}
           onPrevious={handlePrevious}
           onNext={handleNext}

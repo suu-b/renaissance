@@ -8,14 +8,12 @@ import TextHighlight from '../components/ui/TextHighlight';
 import Modal from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 import { useAuth } from '../context/AuthContext';
-import { usePreferences } from '../context/PreferencesContext';
 import { useWorkspace } from '../context/WorkspaceContext';
 import catpieJingling from '../assets/catpie_jiggling.png';
 
 export default function Dashboard(): React.JSX.Element {
   const { toast } = useToast();
   const { user } = useAuth();
-  const { contentSize } = usePreferences();
   const { projects, isLoadingProjects, projectsError, deleteProjects } = useWorkspace();
   const [searchTerm, setSearchTerm] = useState('');
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -55,15 +53,7 @@ export default function Dashboard(): React.JSX.Element {
   };
 
   return (
-    <Page variant={contentSize}>
-      <div className="mb-2">
-        <img
-          src={catpieJingling}
-          alt="Catpie Jingling"
-          className="w-48 h-auto object-contain select-none"
-        />
-      </div>
-
+    <Page>
       <div className="flex items-baseline justify-between">
         <Typography variant="h1">
           Welcome{' '}

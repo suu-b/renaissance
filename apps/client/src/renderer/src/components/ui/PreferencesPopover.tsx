@@ -1,30 +1,44 @@
 import React, { useState } from 'react';
 import Typography from './Typography';
 import { usePreferences } from '../../context/PreferencesContext';
-import { ContentSize } from '../../types/preferences';
+import { ContentAlignment } from '../../types/preferences';
 import { FiMoon, FiSliders, FiSun } from 'react-icons/fi';
 
-interface ContentSizeOption {
-  id: ContentSize;
+interface ContentAlignmentOption {
+  id: ContentAlignment;
   title: string;
-  contentWidthPercent: string;
+  justifyClass: string;
 }
 
-const CONTENT_SIZE_OPTIONS: ContentSizeOption[] = [
+const CONTENT_ALIGNMENT_OPTIONS: ContentAlignmentOption[] = [
   {
-    id: 'compact',
-    title: 'Compact',
-    contentWidthPercent: 'w-1/2'
+    id: 'left',
+    title: 'Left',
+    justifyClass: 'justify-start'
   },
   {
-    id: 'wide',
-    title: 'Wide',
-    contentWidthPercent: 'w-[85%]'
+    id: 'center',
+    title: 'Center',
+    justifyClass: 'justify-center'
+  },
+  {
+    id: 'right',
+    title: 'Right',
+    justifyClass: 'justify-end'
   }
 ];
 
 export default function PreferencesPopover(): React.JSX.Element {
-  const { contentSize, setContentSize, theme, setTheme } = usePreferences();
+  const {
+    contentAlignment,
+    setContentAlignment,
+    theme,
+    setTheme,
+    focusMode,
+    setFocusMode,
+    hideNotes,
+    setHideNotes
+  } = usePreferences();
   const [isOpen, setIsOpen] = useState(false);
   const isDark = theme === 'dark';
 
@@ -50,31 +64,35 @@ export default function PreferencesPopover(): React.JSX.Element {
 
       {isOpen && (
         <div className="absolute right-0 top-full pt-1.5 z-50">
-          <div className="w-64 rounded-md border border-foreground/15 bg-background p-4 shadow-md">
+          <div className="w-72 rounded-md border border-foreground/15 bg-background p-4 shadow-md">
             <div className="mb-3">
               <Typography variant="h4" className="font-semibold text-foreground">
                 Preferences
               </Typography>
+              <Typography variant="small" className="text-foreground/50 mt-0.5">
+                Content alignment
+              </Typography>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              {CONTENT_SIZE_OPTIONS.map((option) => {
-                const isSelected = contentSize === option.id;
+            <div className="grid grid-cols-3 gap-2">
+              {CONTENT_ALIGNMENT_OPTIONS.map((option) => {
+                const isSelected = contentAlignment === option.id;
                 return (
                   <button
                     key={option.id}
                     type="button"
-                    onClick={() => setContentSize(option.id)}
-                    className={`group relative flex flex-col items-center rounded-lg p-2.5 text-center transition-all cursor-pointer ${
+                    onClick={() => setContentAlignment(option.id)}
+                    aria-pressed={isSelected}
+                    className={`group relative flex flex-col items-center rounded-lg p-2 text-center transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-primary/10 text-primary'
+                        ? 'bg-primary/15 text-primary ring-1 ring-primary/40'
                         : 'hover:bg-foreground/5 text-foreground/80'
                     }`}
                   >
-                    {/* Diagram to illustrate the content size */}
-                    <div className="w-full h-11 rounded-md bg-primary/20 flex items-center justify-center p-1.5 overflow-hidden mb-2">
-                      <div
-                        className={`h-full ${option.contentWidthPercent} bg-background rounded-xs shadow-xs flex flex-col justify-center px-1 gap-1`}
-                      >
+                    {/* Diagram to illustrate compact alignment */}
+                    <div
+                      className={`w-full h-10 rounded-md bg-primary/20 flex items-center ${option.justifyClass} p-1 overflow-hidden mb-1.5`}
+                    >
+                      <div className="h-full w-1/2 bg-background rounded-xs shadow-xs flex flex-col justify-center px-1 gap-1">
                         <div className="h-1 w-full bg-foreground/20 rounded-full" />
                         <div className="h-1 w-2/3 bg-foreground/15 rounded-full" />
                       </div>
@@ -122,6 +140,62 @@ export default function PreferencesPopover(): React.JSX.Element {
                 >
                   <FiMoon className="w-3.5 h-3.5" />
                 </span>
+              </button>
+            </div>
+
+            <div className="mt-3 pt-3 flex items-center justify-between">
+              <div>
+                <span className="text-xs font-medium text-foreground">Focus mode</span>
+                <Typography variant="small" className="text-foreground/50">
+                  {focusMode ? 'Notes dimmed' : 'Normal'}
+                </Typography>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={focusMode}
+                aria-label="Toggle focus mode"
+                title={focusMode ? 'Restore note opacity' : 'Dim sticky notes'}
+                onClick={() => setFocusMode(!focusMode)}
+                className={`relative inline-flex items-center w-12 h-7 p-1 rounded-full cursor-pointer transition-colors duration-200 ${
+                  focusMode ? 'bg-primary' : 'bg-foreground/15'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`w-5 h-5 rounded-full bg-background shadow-xs transition-transform duration-200 ease-out ${
+                    focusMode ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div className="mt-3 pt-3 flex items-center justify-between">
+              <div>
+                <span className="text-xs font-medium text-foreground">Hide notes</span>
+                <Typography variant="small" className="text-foreground/50">
+                  {hideNotes ? 'Hidden' : 'Visible'}
+                </Typography>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={hideNotes}
+                aria-label="Toggle hide sticky notes"
+                title={hideNotes ? 'Show sticky notes' : 'Hide all sticky notes'}
+                onClick={() => setHideNotes(!hideNotes)}
+                className={`relative inline-flex items-center w-12 h-7 p-1 rounded-full cursor-pointer transition-colors duration-200 ${
+                  hideNotes ? 'bg-primary' : 'bg-foreground/15'
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`w-5 h-5 rounded-full bg-background shadow-xs transition-transform duration-200 ease-out ${
+                    hideNotes ? 'translate-x-5' : 'translate-x-0'
+                  }`}
+                />
               </button>
             </div>
           </div>

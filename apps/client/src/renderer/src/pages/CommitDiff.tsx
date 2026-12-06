@@ -6,7 +6,6 @@ import BackLink from '@renderer/components/ui/BackLink';
 import Typography from '@renderer/components/ui/Typography';
 import DiffAccordion from '@renderer/components/ui/DiffAccordion';
 import DiffRenderer from '@renderer/components/ui/DiffRenderer';
-import { usePreferences } from '@renderer/context/PreferencesContext';
 import { useProject } from '@renderer/context/ProjectContext';
 import { useToast } from '@renderer/components/ui/Toast';
 import { chaptersClient, projectsClient } from '@renderer/api';
@@ -22,7 +21,6 @@ export default function CommitDiff(): React.JSX.Element {
     projectId: string;
     hash: string;
   }>();
-  const { contentSize } = usePreferences();
   const { currentBranch } = useProject();
   const { toast } = useToast();
 
@@ -66,7 +64,7 @@ export default function CommitDiff(): React.JSX.Element {
   const formattedDate = diffData?.date ? new Date(diffData.date).toLocaleString() : null;
 
   return (
-    <Page variant={contentSize}>
+    <Page>
       <div className="mb-8">
         <BackLink fallbackPath={`/project/${projectId}`} />
       </div>

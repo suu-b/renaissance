@@ -47,8 +47,8 @@ export default function Stream({
         : [];
 
   return (
-    <div className={`pt-5 ${className ?? ''}`}>
-      <Typography variant="h4" className="mb-5">
+    <div className={className ?? 'pt-5'}>
+      <Typography variant="h4" className="mb-3">
         Stream
       </Typography>
 

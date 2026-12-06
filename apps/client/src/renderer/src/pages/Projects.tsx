@@ -4,12 +4,10 @@ import ProjectList from '../components/common/ProjectList';
 import Typography from '../components/ui/Typography';
 import Modal from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
-import { usePreferences } from '../context/PreferencesContext';
 import { useWorkspace } from '../context/WorkspaceContext';
 
 export default function Projects(): React.JSX.Element {
   const { toast } = useToast();
-  const { contentSize } = usePreferences();
   const { projects, totalProjects, isLoadingProjects, projectsError, deleteProjects } =
     useWorkspace();
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -59,7 +57,7 @@ export default function Projects(): React.JSX.Element {
   };
 
   return (
-    <Page variant={contentSize}>
+    <Page>
       <div className="flex flex-col gap-4">
         <div className="mb-6">
           <Typography variant="h1" className="mb-2">
