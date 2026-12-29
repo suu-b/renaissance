@@ -25,12 +25,16 @@ export default function DownloadPage() {
               </div>
             </a>
             
-            <a href="#" className="download-card">
+            <a
+              href="https://github.com/suu-b/renaissance/releases/download/v1.0.0/Renaissance-1.0.0.AppImage"
+              download
+              className="download-card"
+            >
               <div className="download-icon">
                 <Download size={32} />
               </div>
               <div className="download-info">
-                <h3>Linux</h3>
+                <h3>Linux (.AppImage)</h3>
                 <p>Ubuntu, Debian, Fedora, Arch</p>
                 <span className="download-version">v1.0.0</span>
               </div>
@@ -38,6 +42,13 @@ export default function DownloadPage() {
                 <ArrowUpRight size={20} />
               </div>
             </a>
+
+            <div className="download-hint">
+              <p>Make it executable and run:</p>
+              <pre>
+                <code>{`chmod +x Renaissance-1.0.0.AppImage\n./Renaissance-1.0.0.AppImage`}</code>
+              </pre>
+            </div>
           </div>
           
           <p className="download-note">

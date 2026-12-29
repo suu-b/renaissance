@@ -132,6 +132,9 @@ footer a { border-bottom: 1px solid var(--foreground); text-transform: none; }
 .download-version { font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .download-arrow { color: var(--foreground); }
 
+.download-hint { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 18px; background: rgba(28,28,28,.02); }
+.download-hint p { font-size: 12px; color: var(--muted); margin: 0 0 8px; }
+.download-hint pre { margin: 0; overflow-x: auto; font-size: 12px; line-height: 1.6; color: var(--foreground); }
 .download-note { font-size: 11px; color: var(--muted); line-height: 1.5; margin-top: 32px; text-align: center; }
 
 @media (max-width: 700px) {
