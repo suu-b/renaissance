@@ -8,6 +8,7 @@ export const SQLITE_VERSION = '3.50.4';
 
 export const RENAISSANCE_INSTALL_PATH: string = path.join(app.getPath('userData'), 'renaissance');
 export const RENAISSANCE_RUNTIME_PATH: string = path.join(RENAISSANCE_INSTALL_PATH, 'runtime');
+export const RENAISSANCE_LOGS_PATH: string = path.join(RENAISSANCE_INSTALL_PATH, 'logs');
 
 export const USER_RENAISSANCE_DIR_PATH: string = path.join(os.homedir(), 'renaissance');
 export const USER_RENAISSANCE_WS_DIR_PATH: string = path.join(

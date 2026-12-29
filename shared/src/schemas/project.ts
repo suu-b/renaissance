@@ -87,7 +87,6 @@ export function isValidBranchName(name: string): boolean {
   if (name.includes("..") || name.includes("//") || name.includes("@{") || name.includes("/.")) {
     return false;
   }
-  // Reject whitespace, ASCII control chars, DEL, and Git-disallowed ref characters
   return !/[\s\x00-\x1f\x7f~^:?*[\\]/.test(name);
 }
 

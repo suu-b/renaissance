@@ -6,6 +6,8 @@ import os from 'node:os';
 
 import extract from 'extract-zip';
 import { BrowserWindow, ipcMain } from 'electron';
+import { RENAISSANCE_LOGS_PATH } from './config';
+import { openServerLogFd } from './logger';
 
 // TODOS:
 // - windows 64 bit and x64 for linux support
@@ -389,13 +391,27 @@ export class Startup {
           stdio: 'inherit'
         });
       } else {
+        let serverLogFd: number | null = null;
+        try {
+          serverLogFd = openServerLogFd(RENAISSANCE_LOGS_PATH);
+        } catch (error) {
+          console.error('Failed to open server log file:', error);
+        }
+
         backend = spawn(process.execPath, ['--no-warnings', bundleJs], {
           env: {
             ...serverEnv,
-            ELECTRON_RUN_AS_NODE: '1'
+            ELECTRON_RUN_AS_NODE: '1',
+            LOG_LEVEL: 'info'
           },
-          stdio: 'inherit'
+          stdio: serverLogFd !== null ? ['ignore', serverLogFd, serverLogFd] : 'ignore'
         });
+
+        if (serverLogFd !== null) {
+          try {
+            fs.closeSync(serverLogFd);
+          } catch {}
+        }
       }
     }
     return backend;

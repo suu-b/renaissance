@@ -52,7 +52,6 @@ export class GitProvider implements VandcService {
       const cwd = repoPath || this.repoPath;
       await execFileAsync(this.gitPath, ["add", "--", scopePath], { cwd });
 
-      // Handle the case where this might be the first commit or unchanged content
       try {
         await execFileAsync(this.gitPath, ["commit", "-m", message], { cwd });
       } catch (commitError) {
@@ -66,7 +65,6 @@ export class GitProvider implements VandcService {
         const combined = `${errorStr}\n${stdout}`;
 
         if (combined.includes("nothing to commit")) {
-          // File was written and already matches HEAD — nothing new to commit.
           return;
         }
 

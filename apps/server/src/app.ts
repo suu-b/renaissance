@@ -21,7 +21,7 @@ export async function buildApp() {
   const config = loadConfig();
   const app = Fastify({
     logger: {
-      level: "debug",
+      level: process.env.LOG_LEVEL || "debug",
     },
   }).withTypeProvider<ZodTypeProvider>();
 

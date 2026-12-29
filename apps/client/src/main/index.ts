@@ -8,12 +8,18 @@ import { join } from 'path';
 import {
   RENAISSANCE_INSTALL_PATH,
   RENAISSANCE_RUNTIME_PATH,
+  RENAISSANCE_LOGS_PATH,
   USER_RENAISSANCE_PROFILE_PATH,
   USER_RENAISSANCE_DIR_PATH,
   GIT_VERSION,
   SQLITE_VERSION
 } from './config';
 import { Startup } from './startup';
+import { initProductionLogging, type ProductionLogger } from './logger';
+
+const prodLogger: ProductionLogger | null = app.isPackaged
+  ? initProductionLogging(RENAISSANCE_LOGS_PATH)
+  : null;
 
 export function saveUserProfile(profile: object): { success: boolean; error?: string } {
   try {
@@ -141,6 +147,26 @@ function createWindow(): void {
     mainWindow.webContents.openDevTools();
   }
 
+  if (prodLogger) {
+    mainWindow.webContents.on('console-message', (details) => {
+      if (details.level === 'warning' || details.level === 'error') {
+        prodLogger.writeRendererLog(
+          details.level,
+          details.message,
+          details.sourceId,
+          details.lineNumber
+        );
+      }
+    });
+
+    mainWindow.webContents.on('render-process-gone', (_event, details) => {
+      prodLogger.writeRendererLog(
+        'FATAL',
+        `Renderer process gone: reason=${details.reason}, exitCode=${details.exitCode}`
+      );
+    });
+  }
+
   // HMR for renderer based on electron-vite cli.
   // Load the remote URL for development or the local html file for production.
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
@@ -179,4 +205,8 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit();
   }
+});
+
+app.on('before-quit', () => {
+  prodLogger?.close();
 });
