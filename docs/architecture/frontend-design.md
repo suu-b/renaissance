@@ -68,7 +68,6 @@ apps/client/src/
         │   └── common/
         ├── context/
         ├── pages/
-        ├── services/
         ├── types/
         ├── utils/
         ├── App.tsx
@@ -208,8 +207,6 @@ On top of `client.ts`, each domain has its own small wrapper object that validat
 - `chaptersClient.ts` — `list`, `getById`, `create`, `update`, `delete`, `getContent`, `saveContent`, `getDiff`, `bulkDelete`
 - `notesClient.ts` — `list`, `create`, `delete`
 
-*(Older unused files like `authClient.ts` and `genericClient.ts` remain from an earlier iteration and are not re-exported by `api/index.ts`.)*
-
 ---
 
 ## 5. Styling with Tailwind CSS v4 & Design Tokens
@@ -228,7 +225,7 @@ Three key choices shape how styling works here:
    - `--muted: rgba(28, 28, 28, 0.58)`
 3. **Calm, minimal defaults** — Custom `::selection` highlight in `--primary`, subtle custom WebKit scrollbars, and a lightweight `fade-in` utility animation (`.animate-fade-in`). Slate editor styling is isolated in `components/ui/slate-editor.css`.
 
-> **Note:** `PreferencesContext` already stores a `theme` value (`'light' | 'dark'`), and `PreferencesPopover` renders a toggle for it, but `index.css` currently defines only the light `:root` palette (`color-scheme: light`). Wiring dark tokens is a future enhancement.
+> **Note:** `PreferencesContext` still stores a `theme` value (`'light' | 'dark'`), but the Appearance toggle is currently hidden in `PreferencesPopover` and `index.css` defines only the light `:root` palette (`color-scheme: light`). Wiring dark tokens and re-enabling the toggle is a future enhancement.
 
 ---
 
@@ -291,19 +288,18 @@ If you are creating a new component, ask:
 - `Page.tsx` — Main page wrapper with CVA `variant` (`default`, `center`, `compact`) and `align` (`left`, `center`, `right`) driven by `PreferencesContext`.
 
 #### `components/ui/`
-- **Core atoms**: `Button`, `Typography`, `Input`, `Textarea`, `Label`, `Select`, `Checkbox`, `Image`, `Logo`, `TextHighlight`, `Veil`
-- **Forms & feedback**: `Form`, `FormField`, `FormMessage`, `Toast` (+ `ToastProvider` & `useToast`), `Modal`, `Wizard`
+- **Core atoms**: `Button`, `Typography`, `Input`, `Textarea`, `Label`, `Checkbox`, `Image`, `Logo`, `TextHighlight`
+- **Forms & feedback**: `FormField`, `Toast` (+ `ToastProvider` & `useToast`), `Modal`, `Wizard`
 - **Navigation & menus**: `BackLink`, `Breadcrumbs`, `Dropdown`, `SearchableDropdown`, `SearchBar`, `Pagination`, `PreferencesPopover`, `UserProfilePopover`
-- **Display**: `Card`, `ListItem`, `FilterBuilder`, `ActivityLog`
+- **Display**: `Card`, `ListItem`
 - **Action tool buttons**: `NewTool`, `EditTool`, `DeleteTool`, `MergeTool`, `CommitTool`, `LocalSaveTool`, `CancelTool`
 - **Writing & diffs**: `TextEditor`, `TextEditorToolbar`, `SlateRenderer`, `slateUtils.tsx`, `slate-editor.css`, `ChapterReader`, `DiffRenderer`, `DiffAccordion`
 
 #### `components/common/`
-- **App chrome**: `TopBar`, `Sidebar`, `ControlPanel` (window min/max/close), `Footer`
+- **App chrome**: `TopBar`, `Sidebar`, `ControlPanel` (window min/max/close)
 - **Workspaces & projects**: `WorkspaceSwitcher`, `CreateWorkspacePopover`, `DeleteWorkspaceButton`, `ProjectList`, `CreateProjectWizard`
-- **Chapters, branches & stream**: `ChapterList`, `ChapterReadView`, `ChapterWriteView`, `CreateChapterWizard`, `MergeWizard`, `Stream`, `ToolKit`
+- **Chapters, branches & stream**: `ChapterList`, `ChapterWriteView`, `CreateChapterWizard`, `MergeWizard`, `Stream`, `ToolKit`
 - **Sticky notes**: `StickyNotesBoard` (workspace-scoped pinboard rendered in the open margins around `<Page variant="compact">`)
-- **Misc / older widgets**: `ArtistOfTheDay`, `Contributions`, `Explore`, `Activity.jsx`
 
 ---
 

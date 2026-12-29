@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import Typography from './Typography';
 import { usePreferences } from '../../context/PreferencesContext';
 import { ContentAlignment } from '../../types/preferences';
-import { FiMoon, FiSliders, FiSun } from 'react-icons/fi';
+import { FiSliders } from 'react-icons/fi';
 
 interface ContentAlignmentOption {
   id: ContentAlignment;
@@ -32,15 +32,12 @@ export default function PreferencesPopover(): React.JSX.Element {
   const {
     contentAlignment,
     setContentAlignment,
-    theme,
-    setTheme,
     focusMode,
     setFocusMode,
     hideNotes,
     setHideNotes
   } = usePreferences();
   const [isOpen, setIsOpen] = useState(false);
-  const isDark = theme === 'dark';
 
   return (
     <div
@@ -104,46 +101,6 @@ export default function PreferencesPopover(): React.JSX.Element {
             </div>
 
             <div className="mt-4 pt-3 flex items-center justify-between">
-              <div>
-                <span className="text-xs font-medium text-foreground">Appearance</span>
-                <Typography variant="small" className="text-foreground/50">
-                  {isDark ? 'Dark' : 'Light'}
-                </Typography>
-              </div>
-
-              <button
-                type="button"
-                role="switch"
-                aria-checked={isDark}
-                aria-label="Toggle light and dark theme"
-                title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-                onClick={() => setTheme(isDark ? 'light' : 'dark')}
-                className="relative inline-flex items-center justify-between w-16 h-8 p-1 rounded-full bg-primary/20 cursor-pointer transition-colors"
-              >
-                <span
-                  aria-hidden="true"
-                  className={`absolute top-1 left-1 w-6 h-6 rounded-full bg-background shadow-xs transition-transform duration-200 ease-out ${
-                    isDark ? 'translate-x-8' : 'translate-x-0'
-                  }`}
-                />
-                <span
-                  className={`relative z-10 w-6 h-6 flex items-center justify-center transition-colors ${
-                    !isDark ? 'text-foreground' : 'text-foreground/45'
-                  }`}
-                >
-                  <FiSun className="w-3.5 h-3.5" />
-                </span>
-                <span
-                  className={`relative z-10 w-6 h-6 flex items-center justify-center transition-colors ${
-                    isDark ? 'text-foreground' : 'text-foreground/45'
-                  }`}
-                >
-                  <FiMoon className="w-3.5 h-3.5" />
-                </span>
-              </button>
-            </div>
-
-            <div className="mt-3 pt-3 flex items-center justify-between">
               <div>
                 <span className="text-xs font-medium text-foreground">Focus mode</span>
                 <Typography variant="small" className="text-foreground/50">

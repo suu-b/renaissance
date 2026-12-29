@@ -74,9 +74,30 @@ export const BranchSchema = z.object({
 
 export type BranchObject = z.infer<typeof BranchSchema>;
 
+export const BRANCH_NAME_ERROR_MESSAGE =
+  "Branch name cannot contain spaces or these characters (~ ^ : ? * [ \\ .. @{), start with '-', '/', or '.', or end with '/', '.', or '.lock'.";
+
+export function isValidBranchName(name: string): boolean {
+  if (!name || name === "@" || name.startsWith("-") || name.startsWith("/") || name.endsWith("/")) {
+    return false;
+  }
+  if (name.startsWith(".") || name.endsWith(".") || name.endsWith(".lock")) {
+    return false;
+  }
+  if (name.includes("..") || name.includes("//") || name.includes("@{") || name.includes("/.")) {
+    return false;
+  }
+  // Reject whitespace, ASCII control chars, DEL, and Git-disallowed ref characters
+  return !/[\s\x00-\x1f\x7f~^:?*[\\]/.test(name);
+}
+
 export const CreateBranchRequestSchema = z.object({
   projectId: z.string(),
-  name: z.string().min(1),
+  name: z
+    .string()
+    .trim()
+    .min(1, "Branch name is required.")
+    .refine(isValidBranchName, { message: BRANCH_NAME_ERROR_MESSAGE }),
   fromBranch: z.string().optional(),
 });
 

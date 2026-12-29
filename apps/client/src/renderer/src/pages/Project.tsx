@@ -24,6 +24,7 @@ import { useProject } from '../context/ProjectContext';
 import { useBreadcrumb } from '../context/BreadcrumbContext';
 import { useWorkspace } from '../context/WorkspaceContext';
 
+import { BRANCH_NAME_ERROR_MESSAGE, isValidBranchName } from '@renaissance/shared';
 import { projectsClient } from '../api';
 import { DISPLAY_LIMITS, truncateText } from '../utils/truncate';
 
@@ -192,15 +193,20 @@ export default function Project() {
   };
 
   const handleCreateBranch = async () => {
-    if (!newBranchName.trim()) {
+    const trimmedName = newBranchName.trim();
+    if (!trimmedName) {
       toast.alert('Branch name cannot be empty');
+      return;
+    }
+    if (!isValidBranchName(trimmedName)) {
+      toast.alert(BRANCH_NAME_ERROR_MESSAGE);
       return;
     }
 
     setCreatingBranch(true);
 
     try {
-      await createBranch(newBranchName.trim());
+      await createBranch(trimmedName);
       setShowNewBranchModal(false);
       setNewBranchName('');
       toast.info('Branch created successfully');
@@ -475,7 +481,7 @@ export default function Project() {
               id="new-branch-name"
               value={newBranchName}
               onChange={(e) => setNewBranchName(e.target.value)}
-              placeholder="Enter branch name"
+              placeholder="e.g. draft-chapter-2"
               className="w-full"
             />
           </div>

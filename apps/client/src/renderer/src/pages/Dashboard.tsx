@@ -9,7 +9,6 @@ import Modal from '../components/ui/Modal';
 import { useToast } from '../components/ui/Toast';
 import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
-import catpieJingling from '../assets/catpie_jiggling.png';
 
 export default function Dashboard(): React.JSX.Element {
   const { toast } = useToast();

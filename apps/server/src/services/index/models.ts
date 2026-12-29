@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { BRANCH_NAME_ERROR_MESSAGE, isValidBranchName } from "@renaissance/shared";
 
 // ---------------------------------------------------------------------------
 // Internal Operation & Input Schemas
@@ -94,7 +95,11 @@ export type UpdateChapterNameInput = z.infer<
 export const CreateBranchInputSchema = z.object({
   id: z.string().min(1).optional(),
   projectId: z.string().min(1),
-  name: z.string().min(1),
+  name: z
+    .string()
+    .trim()
+    .min(1, "Branch name is required.")
+    .refine(isValidBranchName, { message: BRANCH_NAME_ERROR_MESSAGE }),
 });
 
 export type CreateBranchInput = z.infer<typeof CreateBranchInputSchema>;
