@@ -1,5 +1,6 @@
 {
   "name": "@renaissance/client",
+  "desktopName": "renaissance.desktop",
   "version": "1.0.0",
   "description": "A desktop application for literary creation and collaboration.",
   "main": "./out/main/index.js",
