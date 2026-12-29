@@ -421,7 +421,7 @@ export class Startup {
     try {
       const response = await fetch(`http://127.0.0.1:${serverPort}/migrate`, {
         method: 'POST',
-        signal: AbortSignal.timeout(1000)
+        signal: AbortSignal.timeout(5000)
       });
 
       if (response.ok) {

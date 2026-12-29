@@ -17,6 +17,10 @@ asarUnpack:
 extraResources:
   - from: '../server/bundle'
     to: 'server-bin'
+  - from: '../server/src/db/migrations'
+    to: 'server-bin/db/migrations'
+  - from: '../server/src/db/queries'
+    to: 'server-bin/db/queries'
 win:
   executableName: Renaissance
 nsis:

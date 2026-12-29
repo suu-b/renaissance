@@ -2,9 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const DEFAULT_QUERIES_DIR = path.resolve(__dirname, "../../db/queries");
+const DEFAULT_QUERIES_DIR =
+  typeof __dirname !== "undefined"
+    ? path.resolve(__dirname, "./db/queries")
+    : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../db/queries");
 
 /**
  * Loads and caches SQL query files from disk.

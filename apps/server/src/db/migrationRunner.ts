@@ -3,9 +3,10 @@ import path from "path";
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const DEFAULT_MIGRATIONS_PATH = path.resolve(__dirname, "./migrations");
+const DEFAULT_MIGRATIONS_PATH =
+  typeof __dirname !== "undefined"
+    ? path.resolve(__dirname, "./db/migrations")
+    : path.resolve(path.dirname(fileURLToPath(import.meta.url)), "./migrations");
 
 export default class MigrationRunner {
   private db: DatabaseSync;
