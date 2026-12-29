@@ -18,20 +18,8 @@ export async function request<T>(endpoint: string, options: RequestInit = {}): P
   });
 
   const rawJson = await response.json();
-  const carResult = CARObjectSchema.safeParse(rawJson);
+  const car = CARObjectSchema.parse(rawJson);
 
-  if (!carResult.success) {
-    const fallbackMessage =
-      typeof rawJson === 'object' &&
-      rawJson !== null &&
-      'message' in rawJson &&
-      typeof (rawJson as { message?: unknown }).message === 'string'
-        ? (rawJson as { message: string }).message
-        : `Request failed (${response.status})`;
-    throw new Error(fallbackMessage);
-  }
-
-  const car = carResult.data;
   if (!car.success) {
     throw new Error(car.error.message);
   }

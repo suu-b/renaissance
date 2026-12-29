@@ -5,8 +5,8 @@ export const Errors = {
     },
 
     PROJECT_GET_FAILED: {
-        code: "PROJECTS_GET_FAILED",
-        message: "Failed to get user by ID.",
+        code: "PROJECT_GET_FAILED",
+        message: "Failed to get project.",
     },
 
     PROJECT_CREATE_FAILED: {

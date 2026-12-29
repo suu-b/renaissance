@@ -161,5 +161,3 @@ The workspace directory contains a valid Git repository rooted at that directory
 5. Verify initialization succeeded.
 
 For verification - run `git -C <workspace-path> rev-parse --show-toplevel` and compare the returned path with the expected workspace path.
-
-
