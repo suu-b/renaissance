@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { FiAlertCircle, FiX } from 'react-icons/fi';
 import Typography from './Typography';
@@ -119,6 +119,16 @@ let nextToastId = 1;
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastEntry[]>([]);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof el.showPopover !== 'function') return;
+
+    if (toasts.length > 0 && !el.matches(':popover-open')) {
+      el.showPopover();
+    }
+  }, [toasts.length]);
 
   const showToast = useCallback((message: string, variant: ToastVariant = 'info') => {
     const id = nextToastId++;
@@ -148,8 +158,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {children}
       {toasts.length > 0 && (
         <div
+          ref={containerRef}
+          popover="manual"
           aria-live="polite"
-          className="pointer-events-none fixed bottom-8 right-8 z-50 flex flex-col items-end gap-2.5"
+          className="pointer-events-none fixed inset-auto bottom-8 right-8 m-0 border-0 bg-transparent p-0 overflow-visible z-[100] flex flex-col items-end gap-2.5"
         >
           {toasts.map((item) => (
             <Toast

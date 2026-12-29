@@ -110,6 +110,8 @@ export async function branchRouter(app: FastifyInstance) {
           );
         }
 
+        app.indexingService.projectsIndex.touchProject(projectId);
+
         return reply.status(201).send(sendSuccess(branch));
       } catch (error) {
         app.log.error(error, "Failed to create branch");
@@ -157,6 +159,7 @@ export async function branchRouter(app: FastifyInstance) {
         }
 
         app.indexingService.branchesIndex.deleteBranchById(id);
+        app.indexingService.projectsIndex.touchProject(projectId);
         return reply.status(200).send(sendSuccess({ id, deleted: true }));
       } catch (error) {
         app.log.error(error, "Failed to delete branch");
@@ -252,6 +255,7 @@ export async function branchRouter(app: FastifyInstance) {
             sourceBranch.id,
             targetBranch.id,
           );
+          app.indexingService.branchesIndex.touchBranch(targetBranch.id);
 
           // Remove any target-branch chapter rows whose files were deleted by the merge
           const filesOnTarget = new Set(
@@ -271,6 +275,8 @@ export async function branchRouter(app: FastifyInstance) {
             }
           }
         }
+
+        app.indexingService.projectsIndex.touchProject(projectId);
 
         return reply.status(200).send(
           sendSuccess({

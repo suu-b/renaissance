@@ -1,5 +1,5 @@
-import React from 'react';
-import { FiMenu } from 'react-icons/fi';
+import React, { useEffect, useRef, useState } from 'react';
+import { FiLoader, FiMenu } from 'react-icons/fi';
 import { LuUserRound } from 'react-icons/lu';
 
 import { config } from '../../config';
@@ -17,6 +17,7 @@ import DeleteWorkspaceButton from './DeleteWorkspaceButton';
 
 import { useAuth } from '../../context/AuthContext';
 import { useBreadcrumb } from '../../context/BreadcrumbContext';
+import { useToast } from '../ui/Toast';
 
 type TopBarProps = {
   onMenuClick?: () => void;
@@ -25,6 +26,34 @@ type TopBarProps = {
 export default function TopBar({ onMenuClick }: TopBarProps): React.JSX.Element {
   const { user } = useAuth();
   const { breadcrumbs } = useBreadcrumb();
+  const { toast } = useToast();
+  const [isOpeningFeedback, setIsOpeningFeedback] = useState(false);
+  const feedbackTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleOpenFeedback = async (): Promise<void> => {
+    if (isOpeningFeedback) return;
+
+    setIsOpeningFeedback(true);
+    try {
+      await window.api.openExternal(config.GET_RENAISSANCE_FEEDBACK_URL);
+      feedbackTimerRef.current = window.setTimeout(() => {
+        setIsOpeningFeedback(false);
+        feedbackTimerRef.current = null;
+      }, 20_000);
+    } catch (error) {
+      console.error('Failed to open feedback URL:', error);
+      toast.error('Failed to open feedback form');
+      setIsOpeningFeedback(false);
+    }
+  };
 
   return (
     <div className="flex justify-between items-center py-2 px-5 border-b border-gray-200">
@@ -47,8 +76,18 @@ export default function TopBar({ onMenuClick }: TopBarProps): React.JSX.Element 
         {breadcrumbs && breadcrumbs.length > 0 && <Breadcrumbs items={breadcrumbs} />}
       </div>
       <div className="flex items-center gap-4">
-        <Button variant="secondary" size="sm" external href={config.GET_RENAISSANCE_FEEDBACK_URL}>
-          Feedback
+        <Button
+          variant="secondary"
+          size="sm"
+          external={!isOpeningFeedback}
+          disabled={isOpeningFeedback}
+          onClick={() => void handleOpenFeedback()}
+        >
+          {isOpeningFeedback ? (
+            <FiLoader className="text-sm animate-spin" aria-label="Opening feedback" />
+          ) : (
+            'Feedback'
+          )}
         </Button>
         <PreferencesPopover />
         {user && (

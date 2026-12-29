@@ -128,8 +128,6 @@ export default function StickyNotesBoard(): React.JSX.Element | null {
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [color, setColor] = useState<StickyNoteColor>('butter');
-  const [contentTouched, setContentTouched] = useState(false);
-  const [contentError, setContentError] = useState<string | null>(null);
 
   const popoverRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -137,7 +135,6 @@ export default function StickyNotesBoard(): React.JSX.Element | null {
   const contentInputRef = useRef<HTMLTextAreaElement>(null);
   const titleInputId = useId();
   const contentInputId = useId();
-  const contentErrorId = useId();
   const composerHeadingId = useId();
   const popoverId = useId();
 
@@ -172,8 +169,6 @@ export default function StickyNotesBoard(): React.JSX.Element | null {
     setTitle('');
     setContent('');
     setColor('butter');
-    setContentTouched(false);
-    setContentError(null);
   };
 
   const closePopover = (): void => {
@@ -205,17 +200,8 @@ export default function StickyNotesBoard(): React.JSX.Element | null {
     return null;
   };
 
-  const handleContentBlur = (): void => {
-    setContentTouched(true);
-    setContentError(validateContent(content));
-  };
-
   const handleContentChange = (e: React.ChangeEvent<HTMLTextAreaElement>): void => {
-    const nextValue = e.target.value;
-    setContent(nextValue);
-    if (contentError && nextValue.trim()) {
-      setContentError(null);
-    }
+    setContent(e.target.value);
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
@@ -223,10 +209,8 @@ export default function StickyNotesBoard(): React.JSX.Element | null {
     if (isSubmitting) return;
 
     const validationError = validateContent(content);
-    setContentTouched(true);
-    setContentError(validationError);
-
     if (validationError) {
+      toast.alert(validationError);
       contentInputRef.current?.focus();
       return;
     }
@@ -349,13 +333,12 @@ export default function StickyNotesBoard(): React.JSX.Element | null {
         aria-controls={popoverId}
         aria-label="Add sticky note"
         title={currentWorkspace?.id ? 'Pin a sticky note' : 'Select a workspace to pin notes'}
-        className={`fixed bottom-6 right-6 z-40 w-11 h-11 rounded-full flex items-center justify-center bg-background text-foreground shadow-[0_6px_20px_rgba(28,28,28,0.12)] ring-1 ring-foreground/10 hover:ring-foreground/25 hover:scale-105 active:scale-95 transition-all duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-          isComposerOpen
-            ? 'rotate-45 bg-foreground text-background opacity-100'
-            : focusMode
-              ? 'opacity-35 hover:opacity-100 focus-visible:opacity-100'
-              : 'opacity-100'
-        }`}
+        className={`fixed bottom-6 right-6 z-40 w-11 h-11 rounded-full flex items-center justify-center bg-background text-foreground shadow-[0_6px_20px_rgba(28,28,28,0.12)] ring-1 ring-foreground/10 hover:ring-foreground/25 hover:scale-105 active:scale-95 transition-all duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${isComposerOpen
+          ? 'rotate-45 bg-foreground text-background opacity-100'
+          : focusMode
+            ? 'opacity-35 hover:opacity-100 focus-visible:opacity-100'
+            : 'opacity-100'
+          }`}
       >
         <FiPlus className="w-5 h-5" />
       </button>
@@ -420,21 +403,9 @@ export default function StickyNotesBoard(): React.JSX.Element | null {
               required
               value={content}
               onChange={handleContentChange}
-              onBlur={handleContentBlur}
               placeholder="Jot down a quick reminder or plot detail..."
-              aria-invalid={contentTouched && Boolean(contentError)}
-              aria-describedby={contentTouched && contentError ? contentErrorId : undefined}
-              className={`w-full bg-transparent border rounded-lg font-sans text-sm px-3 py-2 transition-[border-color,box-shadow] duration-200 ease-out focus:outline-none resize-y min-h-[84px] leading-relaxed placeholder:text-muted placeholder:opacity-60 ${
-                contentTouched && contentError
-                  ? 'border-red-500/70 focus:border-red-500 focus:shadow-[0_0_0_3px_rgba(239,68,68,0.2)]'
-                  : 'border-border focus:border-primary focus:shadow-[0_0_0_3px_rgba(155,205,237,0.2)]'
-              }`}
+              className="w-full bg-transparent border border-border rounded-lg font-sans text-sm px-3 py-2 transition-[border-color,box-shadow] duration-200 ease-out focus:outline-none focus:border-primary focus:shadow-[0_0_0_3px_rgba(155,205,237,0.2)] resize-y min-h-[84px] leading-relaxed placeholder:text-muted placeholder:opacity-60"
             />
-            {contentTouched && contentError && (
-              <p id={contentErrorId} aria-live="polite" className="text-xs text-red-600 mt-0.5">
-                {contentError}
-              </p>
-            )}
           </div>
 
           <fieldset className="border-0 p-0 m-0">
@@ -460,11 +431,10 @@ export default function StickyNotesBoard(): React.JSX.Element | null {
                       className="sr-only peer"
                     />
                     <span
-                      className={`w-7 h-7 rounded-full ${optionTheme.swatchBg} transition-transform duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary ${
-                        isSelected
-                          ? 'ring-2 ring-foreground/60 ring-offset-2 ring-offset-background scale-105'
-                          : 'hover:scale-105 opacity-85 hover:opacity-100'
-                      }`}
+                      className={`w-7 h-7 rounded-full ${optionTheme.swatchBg} transition-transform duration-150 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary ${isSelected
+                        ? 'ring-2 ring-foreground/60 ring-offset-2 ring-offset-background scale-105'
+                        : 'hover:scale-105 opacity-85 hover:opacity-100'
+                        }`}
                     />
                   </label>
                 );

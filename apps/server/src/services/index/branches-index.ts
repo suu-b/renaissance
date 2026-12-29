@@ -50,11 +50,16 @@ export class BranchesIndex {
   public createBranch(input: CreateBranchInput): BranchObject {
     const parsed = CreateBranchInputSchema.parse(input);
     const id = parsed.id ?? randomUUID();
-    const createdAt = new Date().toISOString();
+    const now = new Date().toISOString();
 
     const sql = this.queryLoader.load("branches/create_branch.sql");
-    this.db.prepare(sql).run(id, parsed.projectId, parsed.name, createdAt);
+    this.db.prepare(sql).run(id, parsed.projectId, parsed.name, now, now);
     return this.getBranchById(id)!;
+  }
+
+  public touchBranch(id: string): void {
+    const sql = this.queryLoader.load("branches/touch_branch.sql");
+    this.db.prepare(sql).run(new Date().toISOString(), id);
   }
 
   public deleteBranchById(id: string): boolean {

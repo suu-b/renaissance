@@ -51,8 +51,8 @@ export type UpdateWorkspaceNameInput = z.infer<
 export const CreateProjectInputSchema = z.object({
   id: z.string().min(1).optional(),
   workspaceId: z.string().min(1),
-  name: z.string().min(1),
-  description: z.string().default(""),
+  name: z.string().trim().min(2),
+  description: z.string().trim().min(10),
   defaultBranch: z.string().nullable().default(null),
 });
 
@@ -60,8 +60,8 @@ export type CreateProjectInput = z.input<typeof CreateProjectInputSchema>;
 
 export const UpdateProjectInputSchema = z
   .object({
-    name: z.string().min(1).optional(),
-    description: z.string().optional(),
+    name: z.string().trim().min(2).optional(),
+    description: z.string().trim().min(10).optional(),
     defaultBranch: z.string().nullable().optional(),
   })
   .refine(
@@ -118,6 +118,7 @@ export interface UserRow {
   id: string;
   display_name: string;
   created_at: string;
+  updated_at: string;
 }
 
 export interface WorkspaceRow {
@@ -125,6 +126,7 @@ export interface WorkspaceRow {
   user_id: string;
   name: string;
   created_at: string;
+  updated_at: string;
 }
 
 export interface ProjectWithUserRow {
@@ -138,6 +140,7 @@ export interface ProjectWithUserRow {
   user_id: string;
   user_display_name: string;
   user_created_at: string;
+  user_updated_at: string;
 }
 
 export interface ChapterRow {
@@ -146,6 +149,7 @@ export interface ChapterRow {
   project_id: string;
   name: string;
   created_at: string;
+  updated_at: string;
 }
 
 export interface BranchRow {
@@ -153,6 +157,7 @@ export interface BranchRow {
   project_id: string;
   name: string;
   created_at: string;
+  updated_at: string;
 }
 
 export interface NoteRow {
@@ -163,6 +168,7 @@ export interface NoteRow {
   content: string;
   color: string;
   created_at: string;
+  updated_at: string;
 }
 
 export interface WorkspaceHierarchyRow {

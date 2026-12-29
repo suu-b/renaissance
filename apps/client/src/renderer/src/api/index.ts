@@ -1,4 +1,5 @@
 export * from './client';
+export * from './userClient';
 export * from './workspacesClient';
 export * from './projectsClient';
 export * from './branchesClient';

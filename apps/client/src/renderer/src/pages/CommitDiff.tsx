@@ -7,6 +7,7 @@ import Typography from '@renderer/components/ui/Typography';
 import DiffAccordion from '@renderer/components/ui/DiffAccordion';
 import DiffRenderer from '@renderer/components/ui/DiffRenderer';
 import { useProject } from '@renderer/context/ProjectContext';
+import { useBreadcrumb } from '@renderer/context/BreadcrumbContext';
 import { useToast } from '@renderer/components/ui/Toast';
 import { chaptersClient, projectsClient } from '@renderer/api';
 
@@ -21,13 +22,22 @@ export default function CommitDiff(): React.JSX.Element {
     projectId: string;
     hash: string;
   }>();
-  const { currentBranch } = useProject();
+  const { currentBranch, project } = useProject();
+  const { setBreadcrumbs } = useBreadcrumb();
   const { toast } = useToast();
 
   const [diffData, setDiffData] = useState<CommitDiffResponseObject | null>(null);
   const [chapterNamesById, setChapterNamesById] = useState<Map<string, string>>(new Map());
   const [expandedFile, setExpandedFile] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    setBreadcrumbs([
+      { label: 'Dashboard', path: '/dashboard' },
+      { label: project?.name || 'Project', path: `/project/${projectId}` },
+      { label: diffData?.message || 'Stream Diff' }
+    ]);
+  }, [project?.name, projectId, diffData?.message, setBreadcrumbs]);
 
   useEffect(() => {
     const fetchDiff = async (): Promise<void> => {
@@ -51,8 +61,8 @@ export default function CommitDiff(): React.JSX.Element {
         setExpandedFile(diffResult.files[0]?.filePath ?? null);
         setChapterNamesById(new Map(chapterList.map((ch) => [ch.id, ch.name])));
       } catch (error) {
-        console.error('Failed to fetch commit diff:', error);
-        toast.error(error instanceof Error ? error.message : 'Failed to load commit diff');
+        console.error('Failed to fetch stream diff:', error);
+        toast.error(error instanceof Error ? error.message : 'Failed to load stream diff');
       } finally {
         setLoading(false);
       }
@@ -71,19 +81,19 @@ export default function CommitDiff(): React.JSX.Element {
 
       <div className="mb-10">
         <Typography variant="h2" className="text-foreground">
-          {diffData?.message || 'Milestone Changes'}
+          {diffData?.message || 'Stream Diff'}
         </Typography>
         <Typography variant="small" className="text-foreground/50 mt-2">
           {formattedDate && formattedDate !== 'Invalid Date'
             ? formattedDate
             : hash
-              ? `Milestone ${hash.slice(0, 8)}`
-              : 'Milestone details'}
+              ? `Stream ${hash.slice(0, 8)}`
+              : 'Stream details'}
         </Typography>
       </div>
 
       {loading && (
-        <div className="py-12 text-center text-muted-foreground">Loading milestone changes...</div>
+        <div className="py-12 text-center text-muted-foreground">Loading stream diff...</div>
       )}
 
       {!loading && !diffData && (

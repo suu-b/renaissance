@@ -29,6 +29,7 @@ export function mapRowToUser(row: UserRow): UserObject {
     id: row.id,
     displayName: row.display_name,
     createdAt: row.created_at,
+    updatedAt: row.updated_at,
   });
 }
 
@@ -37,6 +38,7 @@ export function mapRowToWorkspace(row: WorkspaceRow): WorkspaceObject {
     id: row.id,
     name: row.name,
     createdAt: row.created_at,
+    updatedAt: row.updated_at,
   });
 }
 
@@ -52,6 +54,7 @@ export function mapRowToProject(row: ProjectWithUserRow): ProjectObject {
       id: row.user_id,
       displayName: row.user_display_name,
       createdAt: row.user_created_at,
+      updatedAt: row.user_updated_at,
     },
   });
 }
@@ -61,6 +64,7 @@ export function mapRowToChapter(row: ChapterRow): ChapterObject {
     id: row.id,
     name: row.name,
     createdAt: row.created_at,
+    updatedAt: row.updated_at,
   });
 }
 
@@ -69,6 +73,7 @@ export function mapRowToBranch(row: BranchRow): BranchObject {
     id: row.id,
     name: row.name,
     createdAt: row.created_at,
+    updatedAt: row.updated_at,
   });
 }
 
@@ -79,6 +84,7 @@ export function mapRowToNote(row: NoteRow): NoteObject {
     content: row.content,
     color: row.color,
     createdAt: row.created_at,
+    updatedAt: row.updated_at,
   });
 }
 

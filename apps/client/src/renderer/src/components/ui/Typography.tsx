@@ -23,16 +23,18 @@ type TypographyProps = VariantProps<typeof typographyVariants> & {
   children: React.ReactNode;
   className?: string;
   as?: React.ElementType;
+  title?: string;
 };
 
 export default function Typography({
   variant,
   children,
   className,
-  as: Component = 'p'
+  as: Component = 'p',
+  title
 }: TypographyProps) {
   return (
-    <Component className={`${typographyVariants({ variant })} ${className || ''}`}>
+    <Component className={`${typographyVariants({ variant })} ${className || ''}`} title={title}>
       {children}
     </Component>
   );

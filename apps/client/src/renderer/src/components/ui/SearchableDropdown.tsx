@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { FiChevronDown } from 'react-icons/fi';
+import { DISPLAY_LIMITS, truncateText } from '../../utils/truncate';
 
 const dropdownVariants = cva('relative', {
   variants: {
@@ -153,16 +154,20 @@ export default function SearchableDropdown({
           {filteredOptions.length === 0 ? (
             <div className="px-4 py-3 text-sm text-muted-foreground">No results found</div>
           ) : (
-            filteredOptions.map((option, index) => (
-              <button
-                key={`${option}-${index}`}
-                type="button"
-                onClick={() => handleSelect(option)}
-                className="w-full text-left px-4 py-3 text-sm text-foreground hover:bg-foreground/5 transition-colors first:rounded-t-lg last:rounded-b-lg"
-              >
-                {option}
-              </button>
-            ))
+            filteredOptions.map((option, index) => {
+              const displayOption = truncateText(option, DISPLAY_LIMITS.branchName);
+              return (
+                <button
+                  key={`${option}-${index}`}
+                  type="button"
+                  title={displayOption.truncated ? option : undefined}
+                  onClick={() => handleSelect(option)}
+                  className="w-full text-left px-4 py-3 text-sm text-foreground hover:bg-foreground/5 transition-colors first:rounded-t-lg last:rounded-b-lg"
+                >
+                  {displayOption.value}
+                </button>
+              );
+            })
           )}
         </div>
       )}

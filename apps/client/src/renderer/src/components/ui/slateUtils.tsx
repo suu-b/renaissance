@@ -114,7 +114,7 @@ export const renderElement = ({
       return (
         <ul
           {...attributes}
-          className={`list-disc pl-6 my-2 space-y-1 ${alignClass} ${borderClass}`}
+          className={`list-[circle] pl-6 my-2 space-y-1 ${alignClass} ${borderClass}`}
         >
           {children}
         </ul>

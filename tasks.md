@@ -1,10 +1,24 @@
-# Tasks & Defects
+### User facing tweaks
+- [x] Turn off devtools in production.
+- [x] Rename opening renaissance to a setup message.
+- [x] Do not mention user as guest after setup, show a message without username like welcome or something.
+- [x] Do not allow user to delete the default personal workspace - mandate at least one workspace.
+- [x] Rename Create + to Create Project something. It is unclear.
+- [x] Remove see all and projects page for now. show all projects on dashboard only.
+- [x] Increase z index of the toasts (as they get overshadowed by the backdrop in case of popup validation failures.
+- [x] Add a total characters cap on project and description on project page. If crossed, show  ... instead. On hover, a tooltip should show the full text.
+- [x] Change the new branch button.
+- [x] Tho description is mandatory by the create chapter wizard, one can remove it by updating through edit button. Add proper UI and backend validations. Additionally, check the schema.
+- [x] An ugly error comes in toast if I try to save an empty name during edit.
+- [x] Settle on one name - commit, milestone or stream!!
+- [x] if I try to save empty content on chapter edit, an internal server error comes. Review.
+- [x] Change the symbol of unordered list.
+- [x] This sample content is not getting saved. In certain cases where a variety of formatting is present. 
+- [x] updated at for all entities should update with each change.
+- [x] Make the merge wizard content a bit minimal. 
+- [x] The project info popover should be a more like others.
+- [x] Make breadcrumbs more consistent. Project vs Project 1 example.
+- [x] User should be able to update their profile name and add other info.
+- [x] Sticky notes error should come through the toasts as well.
+- [x] when user clicks on feedback, give a cue that they are reliably being redirected.
 
-This document tracks known issues, architecture defects, and tasks for the Renaissance API.
-
-## Defect Table
-
-| Defect ID | Description | Priority | Status |
-| :--- | :--- | :--- | :--- |
-| DEF-001 | **CGS Access Control & Isolation**: Shared CGS monorepo lacks security boundary/write isolation per user directory. | **P1** | Open |
-| DEF-002 | **CGS Scalability & Repository Size**: Git history of a single monorepo expands rapidly with user/file growth, requiring local sparse checkouts. | **P4** | Open |

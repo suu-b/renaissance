@@ -238,6 +238,16 @@ export async function workspaceRouter(app: FastifyInstance) {
         if (!existing) {
           return reply.status(404).send(sendError(Errors.WORKSPACE_NOT_FOUND));
         }
+        const currentUser = resolveCurrentUser(app);
+        const userWorkspaces =
+          app.indexingService.workspacesIndex.getWorkspacesByUserId(
+            currentUser.id,
+          );
+        if (userWorkspaces.length <= 1) {
+          return reply
+            .status(400)
+            .send(sendError(Errors.CANNOT_DELETE_LAST_WORKSPACE));
+        }
         try {
           await fs.rm(workspacePath, { recursive: true, force: true });
         } catch (err) {

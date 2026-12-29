@@ -39,10 +39,10 @@ export class WorkspacesIndex {
   public createWorkspace(input: CreateWorkspaceInput): WorkspaceObject {
     const parsed = CreateWorkspaceInputSchema.parse(input);
     const id = parsed.id ?? randomUUID();
-    const createdAt = new Date().toISOString();
+    const now = new Date().toISOString();
 
     const sql = this.queryLoader.load("workspaces/insert_workspace.sql");
-    this.db.prepare(sql).run(id, parsed.userId, parsed.name, createdAt);
+    this.db.prepare(sql).run(id, parsed.userId, parsed.name, now, now);
     return this.getWorkspaceById(id)!;
   }
 
@@ -52,7 +52,9 @@ export class WorkspacesIndex {
   ): WorkspaceObject | null {
     const parsed = UpdateWorkspaceNameInputSchema.parse({ name });
     const sql = this.queryLoader.load("workspaces/update_workspace_name_by_id.sql");
-    const result = this.db.prepare(sql).run(parsed.name, id);
+    const result = this.db
+      .prepare(sql)
+      .run(parsed.name, new Date().toISOString(), id);
     if (Number(result.changes) === 0) {
       return null;
     }

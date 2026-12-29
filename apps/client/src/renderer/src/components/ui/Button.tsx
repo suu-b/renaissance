@@ -62,6 +62,7 @@ export default function Button({
       <a
         href={disabled ? undefined : href}
         className={classes}
+        onClick={disabled ? undefined : onClick}
         target={!disabled && external ? '_blank' : undefined}
         rel={!disabled && external ? 'noopener noreferrer' : undefined}
         aria-disabled={disabled}

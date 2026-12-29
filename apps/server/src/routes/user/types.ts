@@ -10,7 +10,7 @@ export const CreateUserSchema = z.object({
 export type CreateUserObject = z.infer<typeof CreateUserSchema>;
 
 export const UpdateUserSchema = z.object({
-  displayName: z.string().min(1),
+  displayName: z.string().trim().min(1),
 });
 
 export type UpdateUserObject = z.infer<typeof UpdateUserSchema>;

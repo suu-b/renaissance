@@ -174,6 +174,11 @@ export const Errors = {
         message: "Failed to delete workspace"
     },
 
+    CANNOT_DELETE_LAST_WORKSPACE: {
+        code: "CANNOT_DELETE_LAST_WORKSPACE",
+        message: "At least one workspace is required"
+    },
+
     NOTE_NOT_FOUND: {
         code: "NOTE_NOT_FOUND",
         message: "Note not found"

@@ -164,7 +164,7 @@ export default function ChapterList({
                 <ListItem
                   size={size}
                   title={chapter.name}
-                  lastUpdatedAt={new Date(chapter.createdAt).toLocaleDateString()}
+                  lastUpdatedAt={new Date(chapter.updatedAt).toLocaleDateString()}
                   onClick={() =>
                     projectId && navigate(`/project/${projectId}/chapter/${chapter.id}`)
                   }

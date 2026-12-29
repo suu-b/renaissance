@@ -4,6 +4,7 @@ CREATE TABLE chapters (
     project_id TEXT NOT NULL,
     name TEXT NOT NULL,
     created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
 
     PRIMARY KEY (id, branch_id),
 

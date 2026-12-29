@@ -8,6 +8,7 @@ import Typography from '../ui/Typography';
 import { useToast } from '../ui/Toast';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { projectsClient } from '../../api';
+import { DISPLAY_LIMITS, truncateText } from '../../utils/truncate';
 import type { ProjectObject } from '@renaissance/shared';
 import createWizardHero from '../../assets/create_wizard_hero.png';
 
@@ -123,27 +124,44 @@ export default function CreateProjectWizard({
           return false;
         }
       },
-      content: (
-        <div className="space-y-6">
-          <div>
-            <Typography variant="small" className="uppercase tracking-wider text-foreground/45">
-              Project Name
-            </Typography>
-            <Typography variant="lead" className="mt-1.5 font-semibold text-foreground">
-              {name.trim()}
-            </Typography>
-          </div>
+      content: (() => {
+        const trimmedName = name.trim();
+        const trimmedDescription = description.trim();
+        const displayName = truncateText(trimmedName, DISPLAY_LIMITS.wizardName);
+        const displayDescription = truncateText(
+          trimmedDescription,
+          DISPLAY_LIMITS.wizardDescription
+        );
+        return (
+          <div className="space-y-6">
+            <div>
+              <Typography variant="small" className="uppercase tracking-wider text-foreground/45">
+                Project Name
+              </Typography>
+              <Typography
+                variant="lead"
+                className="mt-1.5 font-semibold text-foreground break-words"
+                title={displayName.truncated ? trimmedName : undefined}
+              >
+                {displayName.value}
+              </Typography>
+            </div>
 
-          <div>
-            <Typography variant="small" className="uppercase tracking-wider text-foreground/45">
-              Description
-            </Typography>
-            <Typography variant="p" className="mt-1.5 text-foreground/75 leading-relaxed">
-              {description.trim()}
-            </Typography>
+            <div>
+              <Typography variant="small" className="uppercase tracking-wider text-foreground/45">
+                Description
+              </Typography>
+              <Typography
+                variant="p"
+                className="mt-1.5 text-foreground/75 leading-relaxed break-words"
+                title={displayDescription.truncated ? trimmedDescription : undefined}
+              >
+                {displayDescription.value}
+              </Typography>
+            </div>
           </div>
-        </div>
-      )
+        );
+      })()
     }
   ];
 

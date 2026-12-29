@@ -71,7 +71,7 @@ export default function Welcome(): React.JSX.Element {
 
   const handleStart = async () => {
     setStatus('running');
-    setStatusMessage('Opening Renaissance...');
+    setStatusMessage('Setting up your workspace...');
 
     try {
       const result = await window.api.startUp();
@@ -231,7 +231,7 @@ export default function Welcome(): React.JSX.Element {
                 <FiCheck className="w-4 h-4" />
               </div>
               <Typography variant="p" className="text-sm font-medium">
-                Ready to write, {startupResult.user.name}
+                You're all set. Welcome!
               </Typography>
             </div>
 

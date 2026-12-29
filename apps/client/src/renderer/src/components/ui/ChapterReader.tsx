@@ -3,6 +3,7 @@ import Typography from './Typography';
 import Button from './Button';
 import SlateRenderer from './SlateRenderer';
 import { FiArrowLeft, FiArrowRight, FiEdit } from 'react-icons/fi';
+import { DISPLAY_LIMITS, truncateText } from '../../utils/truncate';
 
 type EditorNode = {
   type: string;
@@ -28,15 +29,27 @@ export default function ChapterReader({
   onEdit,
   className
 }: ChapterReaderProps): React.JSX.Element {
+  const displayTitle = truncateText(title, DISPLAY_LIMITS.chapterName);
+  const displayBranch = branchName ? truncateText(branchName, DISPLAY_LIMITS.branchName) : null;
+
   return (
     <div className={`max-w-3xl mx-auto ${className ?? ''}`}>
       <div className="mb-8">
         <div className="mb-4 flex items-start min-w-0">
-          {branchName && (
-            <span className="text-sm text-foreground/80 pt-1 shrink-0">{branchName}/</span>
+          {branchName && displayBranch && (
+            <span
+              className="text-sm text-foreground/80 pt-1 shrink-0"
+              title={displayBranch.truncated ? branchName : undefined}
+            >
+              {displayBranch.value}/
+            </span>
           )}
-          <Typography variant="h1" className="min-w-0">
-            {title}
+          <Typography
+            variant="h1"
+            className="min-w-0 break-words"
+            title={displayTitle.truncated ? title : undefined}
+          >
+            {displayTitle.value}
           </Typography>
         </div>
         <div className="flex items-center gap-3">

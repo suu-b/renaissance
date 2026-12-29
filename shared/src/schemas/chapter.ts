@@ -4,6 +4,7 @@ export const ChapterSchema = z.object({
   id: z.string(),
   name: z.string().min(1),
   createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
 });
 
 export type ChapterObject = z.infer<typeof ChapterSchema>;
@@ -46,20 +47,15 @@ export const ChapterContentSchema = z.object({
 
 export type ChapterContentObject = z.infer<typeof ChapterContentSchema>;
 
+export const SlateElementSchema = z
+  .object({
+    type: z.string(),
+    children: z.array(z.unknown()),
+  })
+  .passthrough();
+
 export const SaveChapterRequestSchema = z.object({
-  content: z.union([
-    z.string(),
-    z.array(
-      z.object({
-        type: z.string(),
-        children: z.array(
-          z.object({
-            text: z.string(),
-          }),
-        ),
-      }),
-    ),
-  ]),
+  content: z.union([z.string(), z.array(SlateElementSchema)]),
   message: z.string().default("Update chapter"),
   branchId: z.string().optional(),
   branch: z.string().optional(),

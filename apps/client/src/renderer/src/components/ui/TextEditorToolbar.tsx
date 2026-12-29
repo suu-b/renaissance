@@ -3,12 +3,11 @@ import {
   FiBold,
   FiCode,
   FiItalic,
-  FiList,
-  FiMinus,
   FiRotateCcw,
   FiRotateCw,
   FiUnderline
 } from 'react-icons/fi';
+import { LuList, LuListOrdered } from 'react-icons/lu';
 import { HistoryEditor } from 'slate-history';
 import { useSlate } from 'slate-react';
 import { isBlockActive, isMarkActive, toggleBlock, toggleMark } from './slateUtils';
@@ -200,7 +199,7 @@ export default function TextEditorToolbar({
           active={isBlockActive(editor, 'numbered-list')}
           label="Numbered List"
         >
-          <FiList className="w-3.5 h-3.5" aria-hidden="true" />
+          <LuListOrdered className="w-3.5 h-3.5" aria-hidden="true" />
         </ToolbarButton>
         <ToolbarButton
           isToggle
@@ -208,7 +207,7 @@ export default function TextEditorToolbar({
           active={isBlockActive(editor, 'bulleted-list')}
           label="Bulleted List"
         >
-          <FiMinus className="w-3.5 h-3.5" aria-hidden="true" />
+          <LuList className="w-3.5 h-3.5" aria-hidden="true" />
         </ToolbarButton>
       </div>
     </div>

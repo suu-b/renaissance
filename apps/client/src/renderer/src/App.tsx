@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { HashRouter, Routes, Route, useLocation } from 'react-router-dom';
-import { FiLayout, FiFolder, FiGrid } from 'react-icons/fi';
+import { FiLayout } from 'react-icons/fi';
 // import { FiCompass, FiBook } from "react-icons/fi" // Commented out since sidebar items are disabled
 
 import Welcome from './pages/Welcome';
@@ -11,7 +11,6 @@ import TopBar from './components/common/TopBar';
 import Sidebar, { SidebarItem } from './components/common/Sidebar';
 import StickyNotesBoard from './components/common/StickyNotesBoard';
 import Project from './pages/Project';
-import Projects from './pages/Projects';
 import Chapter from './pages/Chapter';
 import ProjectLayout from './pages/ProjectLayout';
 import { BreadcrumbProvider, useBreadcrumb } from './context/BreadcrumbContext';
@@ -24,16 +23,6 @@ function App(): React.JSX.Element {
       title: 'Dashboard',
       path: '/dashboard',
       icon: <FiLayout />
-    },
-    {
-      title: 'My Projects',
-      path: '/my-projects',
-      icon: <FiFolder />
-    },
-    {
-      title: 'All Projects',
-      path: '/projects',
-      icon: <FiGrid />
     }
     // {
     //   title: "Explore Hub",
@@ -75,28 +64,7 @@ function AppContent({
 
     if (path === '/dashboard') {
       setBreadcrumbs([{ label: 'Dashboard' }]);
-    } else if (path === '/projects' || path === '/my-projects') {
-      setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Projects' }]);
-    } else if (path.startsWith('/project/')) {
-      const segments = path.split('/').filter(Boolean);
-      const projectId = segments[1];
-
-      if (segments.length > 2 && segments[2] === 'chapter') {
-        setBreadcrumbs([
-          { label: 'Dashboard', path: '/dashboard' },
-          { label: 'Project', path: `/project/${projectId}` },
-          { label: 'Chapter' }
-        ]);
-      } else if (segments.length > 2 && segments[2] === 'diff') {
-        setBreadcrumbs([
-          { label: 'Dashboard', path: '/dashboard' },
-          { label: 'Project', path: `/project/${projectId}` },
-          { label: 'Milestone Diff' }
-        ]);
-      } else {
-        setBreadcrumbs([{ label: 'Dashboard', path: '/dashboard' }, { label: 'Project' }]);
-      }
-    } else {
+    } else if (!path.startsWith('/project/')) {
       setBreadcrumbs([]);
     }
   }, [location, setBreadcrumbs]);
@@ -124,8 +92,6 @@ function AppContent({
             <Routes>
               <Route path="/" element={<Welcome />} />
               <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/projects" element={<Projects />} />
-              <Route path="/my-projects" element={<Projects />} />
               <Route path="/project/:projectId" element={<ProjectLayout />}>
                 <Route index element={<Project />} />
                 <Route path="chapter/:chapterId" element={<Chapter />} />

@@ -24,7 +24,7 @@ declare global {
       minimizeWindow: () => void;
       closeWindow: () => void;
       toggleMaximizeWindow: () => void;
-      openExternal: (url: string) => void;
+      openExternal: (url: string) => Promise<void>;
       saveUserProfile: (profile: object) => Promise<{ success: boolean; error?: string }>;
       loadUserProfile: () => Promise<{ success: boolean; profile?: object; error?: string }>;
       startUp: () => Promise<StartupResult>;

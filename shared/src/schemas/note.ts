@@ -10,6 +10,7 @@ export const NoteSchema = z.object({
   content: z.string().min(1),
   color: NoteColorSchema,
   createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
 });
 
 export type NoteObject = z.infer<typeof NoteSchema>;

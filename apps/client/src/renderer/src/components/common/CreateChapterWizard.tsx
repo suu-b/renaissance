@@ -5,6 +5,7 @@ import Input from '../ui/Input';
 import Typography from '../ui/Typography';
 import { useToast } from '../ui/Toast';
 import { chaptersClient } from '../../api';
+import { DISPLAY_LIMITS, truncateText } from '../../utils/truncate';
 import type { ChapterObject } from '@renaissance/shared';
 import createWizardHero from '../../assets/create_wizard_hero.png';
 
@@ -56,26 +57,33 @@ export default function CreateChapterWizard({
         }
         return true;
       },
-      content: (
-        <div className="flex flex-col gap-4">
-          {branchName && (
-            <Typography variant="small" className="text-foreground/60">
-              Target branch:{' '}
-              <span className="font-semibold text-foreground">{branchName}</span>
-            </Typography>
-          )}
+      content: (() => {
+        const displayBranch = branchName ? truncateText(branchName, DISPLAY_LIMITS.branchName) : null;
+        return (
+          <div className="flex flex-col gap-4">
+            {branchName && displayBranch && (
+              <Typography
+                variant="small"
+                className="text-foreground/60"
+                title={displayBranch.truncated ? branchName : undefined}
+              >
+                Target branch:{' '}
+                <span className="font-semibold text-foreground">{displayBranch.value}</span>
+              </Typography>
+            )}
 
-          <FormField label="Chapter Name" htmlFor="wizard-chapter-name" required>
-            <Input
-              id="wizard-chapter-name"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Chapter 1: The Beginning"
-            />
-          </FormField>
-        </div>
-      )
+            <FormField label="Chapter Name" htmlFor="wizard-chapter-name" required>
+              <Input
+                id="wizard-chapter-name"
+                type="text"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Chapter 1: The Beginning"
+              />
+            </FormField>
+          </div>
+        );
+      })()
     },
     {
       id: 'confirm',
@@ -107,29 +115,42 @@ export default function CreateChapterWizard({
           return false;
         }
       },
-      content: (
-        <div className="space-y-6">
-          <div>
-            <Typography variant="small" className="uppercase tracking-wider text-foreground/45">
-              Chapter Name
-            </Typography>
-            <Typography variant="lead" className="mt-1.5 font-semibold text-foreground">
-              {name.trim()}
-            </Typography>
-          </div>
-
-          {branchName && (
+      content: (() => {
+        const trimmedName = name.trim();
+        const displayName = truncateText(trimmedName, DISPLAY_LIMITS.wizardName);
+        const displayBranch = branchName ? truncateText(branchName, DISPLAY_LIMITS.branchName) : null;
+        return (
+          <div className="space-y-6">
             <div>
               <Typography variant="small" className="uppercase tracking-wider text-foreground/45">
-                Branch
+                Chapter Name
               </Typography>
-              <Typography variant="p" className="mt-1.5 text-foreground/75">
-                {branchName}
+              <Typography
+                variant="lead"
+                className="mt-1.5 font-semibold text-foreground break-words"
+                title={displayName.truncated ? trimmedName : undefined}
+              >
+                {displayName.value}
               </Typography>
             </div>
-          )}
-        </div>
-      )
+
+            {branchName && displayBranch && (
+              <div>
+                <Typography variant="small" className="uppercase tracking-wider text-foreground/45">
+                  Branch
+                </Typography>
+                <Typography
+                  variant="p"
+                  className="mt-1.5 text-foreground/75 break-words"
+                  title={displayBranch.truncated ? branchName : undefined}
+                >
+                  {displayBranch.value}
+                </Typography>
+              </div>
+            )}
+          </div>
+        );
+      })()
     }
   ];
 

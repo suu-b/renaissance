@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FiCalendar, FiClock, FiInfo, FiPlus, FiUser } from 'react-icons/fi';
+import { FiCalendar, FiClock, FiGitBranch, FiInfo, FiPlus, FiUser } from 'react-icons/fi';
 import { LuHistory } from 'react-icons/lu';
 
 import Page from '../components/layout/Page';
@@ -10,7 +10,6 @@ import SearchBar from '../components/ui/SearchBar';
 import BackLink from '../components/ui/BackLink';
 import Stream from '../components/common/Stream';
 import ToolKit from '../components/common/ToolKit';
-import NewTool from '../components/ui/NewTool';
 import MergeTool from '../components/ui/MergeTool';
 import MergeWizard from '../components/common/MergeWizard';
 import CreateChapterWizard from '../components/common/CreateChapterWizard';
@@ -26,6 +25,7 @@ import { useBreadcrumb } from '../context/BreadcrumbContext';
 import { useWorkspace } from '../context/WorkspaceContext';
 
 import { projectsClient } from '../api';
+import { DISPLAY_LIMITS, truncateText } from '../utils/truncate';
 
 export default function Project() {
   const navigate = useNavigate();
@@ -93,7 +93,7 @@ export default function Project() {
     if (project) {
       setBreadcrumbs([
         { label: 'Dashboard', path: '/dashboard' },
-        { label: project.name || 'Project Details' }
+        { label: project.name || 'Project' }
       ]);
     }
   }, [project, setBreadcrumbs]);
@@ -150,12 +150,25 @@ export default function Project() {
   const handleUpdateProject = async () => {
     if (!project?.id) return;
 
+    const trimmedName = editName.trim();
+    const trimmedDescription = editDescription.trim();
+
+    if (trimmedName.length < 2) {
+      toast.alert('Project name must be at least 2 characters');
+      return;
+    }
+
+    if (trimmedDescription.length < 10) {
+      toast.alert('Description must be at least 10 characters');
+      return;
+    }
+
     setUpdating(true);
 
     try {
       await projectsClient.update(project.id, {
-        name: editName,
-        description: editDescription
+        name: trimmedName,
+        description: trimmedDescription
       });
 
       setShowEditModal(false);
@@ -236,9 +249,19 @@ export default function Project() {
 
         <div className="mb-6">
           <div className="flex justify-between items-start gap-4">
-            <Typography variant="h1" className="min-w-0">
-              {project?.name}
-            </Typography>
+            {(() => {
+              const nameText = project?.name || '';
+              const displayName = truncateText(nameText, DISPLAY_LIMITS.projectName);
+              return (
+                <Typography
+                  variant="h1"
+                  className="min-w-0 break-words"
+                  title={displayName.truncated ? nameText : undefined}
+                >
+                  {displayName.value}
+                </Typography>
+              );
+            })()}
 
             <div className="flex items-center gap-1.5 shrink-0 mt-1">
               <div
@@ -248,14 +271,14 @@ export default function Project() {
               >
                 <button
                   type="button"
+                  onClick={() => setShowInfoPopover((prev) => !prev)}
                   aria-expanded={showInfoPopover}
                   aria-label="Project details"
                   title="Project details"
-                  className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                    showInfoPopover
-                      ? 'bg-foreground/10 text-foreground'
-                      : 'text-foreground/40 hover:bg-foreground/8 hover:text-foreground'
-                  }`}
+                  className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors cursor-pointer ${showInfoPopover
+                    ? 'bg-foreground/10 text-foreground'
+                    : 'text-foreground/40 hover:bg-foreground/8 hover:text-foreground'
+                    }`}
                 >
                   <FiInfo className="w-3.5 h-3.5" />
                 </button>
@@ -265,40 +288,48 @@ export default function Project() {
                     <div
                       role="dialog"
                       aria-label="Project details"
-                      className="w-64 rounded-md border border-foreground/15 bg-background p-4 shadow-md space-y-2.5"
+                      className="w-72 rounded-md border border-foreground/15 bg-background p-4 shadow-md"
                     >
-                      <div className="flex items-center gap-2.5 text-foreground/65">
-                        <FiUser className="w-3.5 h-3.5 shrink-0" />
-                        <Typography variant="small">
-                          Owner{' '}
-                          <span className="font-semibold text-foreground/90">
-                            {project?.user.displayName || 'Unknown'}
-                          </span>
+                      <div className="mb-3">
+                        <Typography variant="h4" className="font-semibold text-foreground">
+                          Project details
                         </Typography>
                       </div>
 
-                      <div className="flex items-center gap-2.5 text-foreground/65">
-                        <FiCalendar className="w-3.5 h-3.5 shrink-0" />
-                        <Typography variant="small">
-                          Created{' '}
-                          <span className="font-semibold text-foreground/90">
-                            {project?.createdAt
-                              ? new Date(project.createdAt).toLocaleDateString()
-                              : 'Unknown'}
-                          </span>
-                        </Typography>
-                      </div>
+                      <div className="space-y-2.5">
+                        <div className="flex items-center gap-2 text-foreground/60">
+                          <FiUser className="text-sm shrink-0" />
+                          <Typography variant="small" className="truncate">
+                            Owner{' '}
+                            <span className="font-medium text-foreground/90">
+                              {project?.user.displayName || 'Unknown'}
+                            </span>
+                          </Typography>
+                        </div>
 
-                      <div className="flex items-center gap-2.5 text-foreground/65">
-                        <FiClock className="w-3.5 h-3.5 shrink-0" />
-                        <Typography variant="small">
-                          Updated{' '}
-                          <span className="font-semibold text-foreground/90">
-                            {project?.updatedAt
-                              ? new Date(project.updatedAt).toLocaleDateString()
-                              : 'Unknown'}
-                          </span>
-                        </Typography>
+                        <div className="flex items-center gap-2 text-foreground/60">
+                          <FiCalendar className="text-sm shrink-0" />
+                          <Typography variant="small">
+                            Created{' '}
+                            <span className="font-medium text-foreground/90">
+                              {project?.createdAt
+                                ? new Date(project.createdAt).toLocaleDateString()
+                                : 'Unknown'}
+                            </span>
+                          </Typography>
+                        </div>
+
+                        <div className="flex items-center gap-2 text-foreground/60">
+                          <FiClock className="text-sm shrink-0" />
+                          <Typography variant="small">
+                            Updated{' '}
+                            <span className="font-medium text-foreground/90">
+                              {project?.updatedAt
+                                ? new Date(project.updatedAt).toLocaleDateString()
+                                : 'Unknown'}
+                            </span>
+                          </Typography>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -314,13 +345,12 @@ export default function Project() {
                   type="button"
                   onClick={() => setShowHistoryPopover((prev) => !prev)}
                   aria-expanded={showHistoryPopover}
-                  aria-label="Commit stream"
-                  title="History stream"
-                  className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                    showHistoryPopover
-                      ? 'bg-foreground/10 text-foreground'
-                      : 'text-foreground/40 hover:bg-foreground/8 hover:text-foreground'
-                  }`}
+                  aria-label="Stream"
+                  title="Stream"
+                  className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors cursor-pointer ${showHistoryPopover
+                    ? 'bg-foreground/10 text-foreground'
+                    : 'text-foreground/40 hover:bg-foreground/8 hover:text-foreground'
+                    }`}
                 >
                   <LuHistory className="w-3.5 h-3.5" />
                 </button>
@@ -336,22 +366,45 @@ export default function Project() {
             </div>
           </div>
 
-          <Typography variant="p" className="mt-2">
-            {project?.description || 'No description available.'}
-          </Typography>
+          {(() => {
+            const descriptionText = project?.description || 'No description available.';
+            const displayDescription = truncateText(
+              descriptionText,
+              DISPLAY_LIMITS.projectDescription
+            );
+            return (
+              <Typography
+                variant="p"
+                className="mt-2 break-words"
+                title={displayDescription.truncated ? descriptionText : undefined}
+              >
+                {displayDescription.value}
+              </Typography>
+            );
+          })()}
         </div>
 
         <div className="mb-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex gap-3 items-center flex-wrap">
+          <div className="flex flex-nowrap items-center justify-between gap-2">
+            <div className="flex gap-2 items-center min-w-0">
               <SearchableDropdown
                 options={allBranches.map((branch) => branch.name)}
                 value={allBranches.find((branch) => branch.id === currentBranch)?.name}
                 defaultIndex={allBranches.findIndex((branch) => branch.id === currentBranch)}
                 onSelect={handleBranchSelect}
                 variant="default"
+                className="w-36 shrink-0"
+                inputClassName="w-full h-8 py-1 pl-3 text-xs rounded truncate"
               />
-              <NewTool size="sm" onClick={() => setShowNewBranchModal(true)} />
+              <button
+                type="button"
+                onClick={() => setShowNewBranchModal(true)}
+                title="Create a new branch"
+                className="inline-flex h-8 shrink-0 whitespace-nowrap items-center gap-1.5 rounded border border-foreground/20 bg-background px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-foreground/5 cursor-pointer"
+              >
+                <FiGitBranch className="w-3.5 h-3.5" />
+                New branch
+              </button>
               <MergeTool
                 size="sm"
                 onClick={() => setShowMergeWizard(true)}
@@ -368,7 +421,12 @@ export default function Project() {
               />
             </div>
 
-            <Button variant="primary" size="md" onClick={() => setShowCreateChapterWizard(true)}>
+            <Button
+              variant="primary"
+              size="md"
+              onClick={() => setShowCreateChapterWizard(true)}
+              className="shrink-0 whitespace-nowrap"
+            >
               <FiPlus /> New Chapter
             </Button>
           </div>

@@ -6,6 +6,7 @@ export type WorkspaceItem = {
   name: string;
   path?: string;
   createdAt?: Date;
+  updatedAt?: Date;
 };
 
 // Types

@@ -38,8 +38,8 @@ export type GlobalSearchProjectRequestObject = z.infer<
 
 export const CreateProjectRequestSchema = z.object({
   workspaceId: z.string().min(1),
-  name: z.string().min(1),
-  description: z.string().default(""),
+  name: z.string().trim().min(2),
+  description: z.string().trim().min(10),
   isPrivate: z.boolean().default(true),
 });
 
@@ -57,8 +57,8 @@ export type PublishProjectRequestObject = z.infer<
 >;
 
 export const UpdateProjectRequestSchema = z.object({
-  name: z.string().min(1).optional(),
-  description: z.string().optional(),
+  name: z.string().trim().min(2).optional(),
+  description: z.string().trim().min(10).optional(),
 });
 
 export type UpdateProjectRequestObject = z.infer<
@@ -69,6 +69,7 @@ export const BranchSchema = z.object({
   id: z.string(),
   name: z.string().min(1),
   createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
 });
 
 export type BranchObject = z.infer<typeof BranchSchema>;

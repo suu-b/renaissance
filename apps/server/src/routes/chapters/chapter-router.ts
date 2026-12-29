@@ -170,6 +170,8 @@ export async function chapterRouter(app: FastifyInstance) {
           projectPath,
         );
 
+        app.indexingService.projectsIndex.touchProject(projectId);
+
         return reply.status(201).send(sendSuccess(chapter));
       } catch (error) {
         app.log.error(error, "Failed to create chapter");
@@ -252,6 +254,7 @@ export async function chapterRouter(app: FastifyInstance) {
         if (!updated) {
           return reply.status(404).send(sendError(Errors.RESOURCE_NOT_FOUND));
         }
+        app.indexingService.projectsIndex.touchProject(found.projectId);
         return reply.status(200).send(sendSuccess(updated));
       } catch (error) {
         app.log.error(error, "Failed to update chapter");
@@ -291,6 +294,7 @@ export async function chapterRouter(app: FastifyInstance) {
         const targetBranchId =
           resolveTargetBranchId(found.projectId, branchId) ?? found.branchId;
         await deleteChapterOnBranch(id, targetBranchId, projectPath);
+        app.indexingService.projectsIndex.touchProject(found.projectId);
         return reply.status(200).send(sendSuccess({ id, deleted: true }));
       } catch (error) {
         app.log.error(error, "Failed to delete chapter");
@@ -424,6 +428,9 @@ export async function chapterRouter(app: FastifyInstance) {
           projectPath,
         );
 
+        app.indexingService.chaptersIndex.touchChapter(id, targetBranchId);
+        app.indexingService.projectsIndex.touchProject(found.projectId);
+
         return reply.status(200).send(
           sendSuccess({
             id,
@@ -509,6 +516,7 @@ export async function chapterRouter(app: FastifyInstance) {
                 targetBranchId,
               );
             }
+            app.indexingService.projectsIndex.touchProject(found.projectId);
             count++;
           }
         }

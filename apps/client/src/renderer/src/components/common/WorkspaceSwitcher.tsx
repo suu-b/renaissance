@@ -5,6 +5,7 @@ import { useWorkspace } from '../../context/WorkspaceContext';
 import Dropdown, { DropdownItem, DropdownLabel } from '../ui/Dropdown';
 import { useToast } from '../ui/Toast';
 import Typography from '../ui/Typography';
+import { DISPLAY_LIMITS, truncateText } from '../../utils/truncate';
 
 export default function WorkspaceSwitcher(): React.JSX.Element {
   const navigate = useNavigate();
@@ -27,6 +28,7 @@ export default function WorkspaceSwitcher(): React.JSX.Element {
   }, [loadWorkspaces]);
 
   const activeName = currentWorkspace?.name ?? (isLoading ? 'Loading...' : 'Workspace');
+  const displayActiveName = truncateText(activeName, DISPLAY_LIMITS.workspaceName);
 
   return (
     <Dropdown
@@ -51,7 +53,7 @@ export default function WorkspaceSwitcher(): React.JSX.Element {
           }`}
         >
           <Typography variant="p" as="span" className="text-sm font-medium truncate max-w-[180px]">
-            {activeName}
+            {displayActiveName.value}
           </Typography>
           <FiChevronDown
             className={`w-4 h-4 text-foreground/50 shrink-0 transition-transform duration-150 ${
@@ -76,21 +78,26 @@ export default function WorkspaceSwitcher(): React.JSX.Element {
                 No workspaces available
               </Typography>
             ) : (
-              workspaces.map((ws) => (
-                <DropdownItem
-                  key={ws.id}
-                  selected={currentWorkspace?.id === ws.id}
-                  onClick={() => {
-                    selectWorkspace(ws);
-                    close();
-                    if (location.pathname.startsWith('/project/')) {
-                      navigate('/dashboard');
-                    }
-                  }}
-                >
-                  {ws.name}
-                </DropdownItem>
-              ))
+              workspaces.map((ws) => {
+                const displayName = truncateText(ws.name, DISPLAY_LIMITS.workspaceName);
+                return (
+                  <DropdownItem
+                    key={ws.id}
+                    selected={currentWorkspace?.id === ws.id}
+                    onClick={() => {
+                      selectWorkspace(ws);
+                      close();
+                      if (location.pathname.startsWith('/project/')) {
+                        navigate('/dashboard');
+                      }
+                    }}
+                  >
+                    <span title={displayName.truncated ? ws.name : undefined}>
+                      {displayName.value}
+                    </span>
+                  </DropdownItem>
+                );
+              })
             )}
           </div>
         </>

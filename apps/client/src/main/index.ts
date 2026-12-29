@@ -66,7 +66,7 @@ ipcMain.on('toggle-maximize-window', () => {
   }
 });
 ipcMain.on('close-window', () => mainWindow?.close());
-ipcMain.on('open-external', (_event, url: string) => shell.openExternal(url));
+ipcMain.handle('open-external', (_event, url: string) => shell.openExternal(url));
 
 ipcMain.handle('get-port', () => serverPort);
 ipcMain.handle('save-user-profile', (_, profile: object) => saveUserProfile(profile));
@@ -137,7 +137,9 @@ function createWindow(): void {
     return { action: 'deny' };
   });
 
-  mainWindow.webContents.openDevTools();
+  if (is.dev) {
+    mainWindow.webContents.openDevTools();
+  }
 
   // HMR for renderer based on electron-vite cli.
   // Load the remote URL for development or the local html file for production.

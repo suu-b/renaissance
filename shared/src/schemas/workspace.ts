@@ -4,6 +4,7 @@ export const WorkspaceSchema = z.object({
   id: z.string(),
   name: z.string().min(1),
   createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
 });
 
 export type WorkspaceObject = z.infer<typeof WorkspaceSchema>;

@@ -300,7 +300,7 @@ export default function Chapter() {
               <div className="p-5 space-y-4">
                 <div>
                   <p className="text-sm font-medium text-foreground/90 mb-1">
-                    Commit Message (Optional)
+                    Stream Message (Optional)
                   </p>
                   <p className="text-xs text-muted-foreground">
                     Add a custom message for this save, or leave empty

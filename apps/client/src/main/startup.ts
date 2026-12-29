@@ -422,12 +422,15 @@ export class Startup {
     id: string;
     displayName: string;
     createdAt?: string | Date;
+    updatedAt?: string | Date;
   }): void {
     fs.mkdirSync(path.dirname(this.userProfilePath), { recursive: true });
+    const now = new Date().toISOString();
     const profile = {
       id: user.id,
       displayName: user.displayName,
-      createdAt: user.createdAt ?? new Date().toISOString()
+      createdAt: user.createdAt ?? now,
+      updatedAt: user.updatedAt ?? user.createdAt ?? now
     };
     fs.writeFileSync(this.userProfilePath, JSON.stringify(profile, null, 2), 'utf-8');
     console.log('Saved current user profile to:', this.userProfilePath);
@@ -443,6 +446,7 @@ export class Startup {
       name?: string;
       username?: string;
       createdAt?: string;
+      updatedAt?: string;
     };
 
     if (!users || users.length === 0) {
@@ -472,7 +476,8 @@ export class Startup {
     this.saveCurrentUser({
       id: activeUser.id,
       displayName,
-      createdAt: activeUser.createdAt
+      createdAt: activeUser.createdAt,
+      updatedAt: activeUser.updatedAt
     });
 
     return {

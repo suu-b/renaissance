@@ -17,6 +17,7 @@ const inputVariants = cva(
 );
 
 type InputProps = VariantProps<typeof inputVariants> & {
+  ref?: React.Ref<HTMLInputElement>;
   type?: string;
   id?: string;
   name?: string;
@@ -26,10 +27,13 @@ type InputProps = VariantProps<typeof inputVariants> & {
   disabled?: boolean;
   autoFocus?: boolean;
   onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
+  'aria-label'?: string;
   className?: string;
 };
 
 export default function Input({
+  ref,
   type = 'text',
   id,
   name,
@@ -39,11 +43,14 @@ export default function Input({
   disabled = false,
   autoFocus = false,
   onChange,
+  onKeyDown,
+  'aria-label': ariaLabel,
   variant,
   className
 }: InputProps): React.JSX.Element {
   return (
     <input
+      ref={ref}
       type={type}
       id={id}
       name={name}
@@ -53,6 +60,8 @@ export default function Input({
       disabled={disabled}
       autoFocus={autoFocus}
       onChange={onChange}
+      onKeyDown={onKeyDown}
+      aria-label={ariaLabel}
       className={`${inputVariants({ variant })} ${className ?? ''}`}
     />
   );

@@ -31,10 +31,10 @@ export class UsersIndex {
   public createUser(input: CreateUserInput): UserObject {
     const parsed = CreateUserInputSchema.parse(input);
     const id = parsed.id ?? randomUUID();
-    const createdAt = new Date().toISOString();
+    const now = new Date().toISOString();
 
     const sql = this.queryLoader.load("users/insert_user.sql");
-    this.db.prepare(sql).run(id, parsed.displayName, createdAt);
+    this.db.prepare(sql).run(id, parsed.displayName, now, now);
     return this.getUserById(id)!;
   }
 
@@ -54,7 +54,9 @@ export class UsersIndex {
   ): UserObject | null {
     const parsed = UpdateUserDisplayNameInputSchema.parse({ displayName });
     const sql = this.queryLoader.load("users/update_user_display_name.sql");
-    const result = this.db.prepare(sql).run(parsed.displayName, id);
+    const result = this.db
+      .prepare(sql)
+      .run(parsed.displayName, new Date().toISOString(), id);
     if (Number(result.changes) === 0) {
       return null;
     }

@@ -8,7 +8,8 @@ SELECT
     p.updated_at AS updated_at,
     u.id AS user_id,
     u.display_name AS user_display_name,
-    u.created_at AS user_created_at
+    u.created_at AS user_created_at,
+    u.updated_at AS user_updated_at
 FROM projects p
 JOIN workspaces w ON p.workspace_id = w.id
 JOIN users u ON w.user_id = u.id

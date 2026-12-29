@@ -1,1 +1,1 @@
-UPDATE users SET display_name = ? WHERE id = ?;
+UPDATE users SET display_name = ?, updated_at = ? WHERE id = ?;

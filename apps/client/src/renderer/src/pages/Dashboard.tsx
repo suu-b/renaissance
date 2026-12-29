@@ -79,7 +79,7 @@ export default function Dashboard(): React.JSX.Element {
         </div>
       ) : (
         <ProjectList
-          itemsPerPage={3}
+          itemsPerPage={Math.max(projects.length, 1)}
           size="sm"
           className="my-5"
           projects={projects}

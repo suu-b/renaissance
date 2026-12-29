@@ -74,12 +74,12 @@ export class ChaptersIndex {
   public createChapter(input: CreateChapterInput): ChapterObject {
     const parsed = CreateChapterInputSchema.parse(input);
     const id = parsed.id ?? randomUUID();
-    const createdAt = new Date().toISOString();
+    const now = new Date().toISOString();
 
     const sql = this.queryLoader.load("chapters/create_chapter.sql");
     this.db
       .prepare(sql)
-      .run(id, parsed.branchId, parsed.projectId, parsed.name, createdAt);
+      .run(id, parsed.branchId, parsed.projectId, parsed.name, now, now);
     return this.getChapterById(id, parsed.branchId)!;
   }
 
@@ -90,11 +90,18 @@ export class ChaptersIndex {
   ): ChapterObject | null {
     const parsed = UpdateChapterNameInputSchema.parse({ name });
     const sql = this.queryLoader.load("chapters/update_chapter_name.sql");
-    const result = this.db.prepare(sql).run(parsed.name, id, branchId);
+    const result = this.db
+      .prepare(sql)
+      .run(parsed.name, new Date().toISOString(), id, branchId);
     if (Number(result.changes) === 0) {
       return null;
     }
     return this.getChapterById(id, branchId);
+  }
+
+  public touchChapter(id: string, branchId: string): void {
+    const sql = this.queryLoader.load("chapters/touch_chapter.sql");
+    this.db.prepare(sql).run(new Date().toISOString(), id, branchId);
   }
 
   public deleteChapterFromBranch(id: string, branchId: string): boolean {

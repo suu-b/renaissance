@@ -33,7 +33,7 @@ export class NotesIndex {
   public createNote(input: CreateNoteInput): NoteObject {
     const parsed = CreateNoteInputSchema.parse(input);
     const id = parsed.id ?? randomUUID();
-    const createdAt = new Date().toISOString();
+    const now = new Date().toISOString();
 
     const sql = this.queryLoader.load("notes/create_note.sql");
     this.db
@@ -45,7 +45,8 @@ export class NotesIndex {
         parsed.title,
         parsed.content,
         parsed.color,
-        createdAt,
+        now,
+        now,
       );
     return this.getNoteById(id)!;
   }

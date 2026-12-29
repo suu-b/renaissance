@@ -2,6 +2,7 @@ import React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import Typography from './Typography';
 import { FiUser } from 'react-icons/fi';
+import { DISPLAY_LIMITS, truncateText } from '../../utils/truncate';
 
 const listItemVariants = cva('hover:bg-foreground/5 cursor-pointer transition-colors group', {
   variants: {
@@ -42,13 +43,18 @@ export default function ListItem({
   isLast
 }: ListItemProps) {
   const titleMargin = size === 'lg' ? 'mb-3' : 'mb-2';
+  const displayTitle = truncateText(title, DISPLAY_LIMITS.chapterName);
 
   return (
     <div className={`${listItemVariants({ size, isLast })} ${className ?? ''}`} onClick={onClick}>
-      <div className="flex justify-between items-start">
-        <div className="flex-1">
-          <Typography variant="p" className={`${titleMargin} group-hover:text-foreground`}>
-            {title}
+      <div className="flex justify-between items-start gap-4">
+        <div className="flex-1 min-w-0">
+          <Typography
+            variant="p"
+            className={`${titleMargin} break-words group-hover:text-foreground`}
+            title={displayTitle.truncated ? title : undefined}
+          >
+            {displayTitle.value}
           </Typography>
         </div>
 

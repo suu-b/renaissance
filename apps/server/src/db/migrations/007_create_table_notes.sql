@@ -6,6 +6,7 @@ CREATE TABLE notes (
     content TEXT NOT NULL,
     color TEXT NOT NULL DEFAULT 'butter' CHECK (color IN ('butter', 'sky', 'sage', 'blush')),
     created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
 
     FOREIGN KEY (user_id)
         REFERENCES users(id)

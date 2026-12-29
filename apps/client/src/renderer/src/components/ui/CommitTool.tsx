@@ -33,8 +33,8 @@ export default function CommitTool({
   className,
   onClick,
   confirm = false,
-  confirmTitle = 'Confirm Commit',
-  confirmContent = 'Are you sure you want to commit your changes?'
+  confirmTitle = 'Save to Stream',
+  confirmContent = 'Are you sure you want to save these changes to the stream?'
 }: CommitToolProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -62,7 +62,7 @@ export default function CommitTool({
       <button
         className={`${commitToolVariants({ size })} bg-foreground ${className ?? ''}`}
         onClick={handleClick}
-        title="Commit changes"
+        title="Save to stream"
       >
         <FiGitCommit className="w-full h-full" />
       </button>

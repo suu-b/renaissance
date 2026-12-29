@@ -52,23 +52,30 @@ export class GitProvider implements VandcService {
       const cwd = repoPath || this.repoPath;
       await execFileAsync(this.gitPath, ["add", "--", scopePath], { cwd });
 
-      // Handle the case where this might be the first commit
+      // Handle the case where this might be the first commit or unchanged content
       try {
         await execFileAsync(this.gitPath, ["commit", "-m", message], { cwd });
       } catch (commitError) {
-        // If commit fails due to no commits, try with --allow-empty
         const errorStr = String(commitError);
-        if (
-          errorStr.includes("does not have any commits yet") ||
-          errorStr.includes("nothing to commit")
-        ) {
-          // Create an initial commit first
+        const stdout =
+          typeof commitError === "object" &&
+          commitError !== null &&
+          "stdout" in commitError
+            ? String((commitError as { stdout?: unknown }).stdout ?? "")
+            : "";
+        const combined = `${errorStr}\n${stdout}`;
+
+        if (combined.includes("nothing to commit")) {
+          // File was written and already matches HEAD — nothing new to commit.
+          return;
+        }
+
+        if (combined.includes("does not have any commits yet")) {
           await execFileAsync(
             this.gitPath,
             ["commit", "--allow-empty", "-m", "Initial commit"],
             { cwd },
           );
-          // Then try the actual commit again
           await execFileAsync(this.gitPath, ["commit", "-m", message], { cwd });
         } else {
           throw commitError;

@@ -8,6 +8,7 @@ import DiffAccordion from '../ui/DiffAccordion';
 import { useToast } from '../ui/Toast';
 import { useProject } from '../../context/ProjectContext';
 import { branchesClient } from '../../api';
+import { DISPLAY_LIMITS, truncateText } from '../../utils/truncate';
 
 type MergeWizardProps = {
   isOpen: boolean;
@@ -44,6 +45,8 @@ export default function MergeWizard({
   const [mergeMessage, setMergeMessage] = useState('');
 
   const targetBranchName = mainBranchName || 'main';
+  const displayBranch = truncateText(branchName, DISPLAY_LIMITS.branchName);
+  const displayTargetBranch = truncateText(targetBranchName, DISPLAY_LIMITS.branchName);
 
   useEffect(() => {
     if (!isOpen) {
@@ -69,9 +72,9 @@ export default function MergeWizard({
   const steps: WizardStep[] = [
     {
       id: 'confirm',
-      title: 'Confirm branch merge',
-      description: `Compare ${branchName} against ${targetBranchName} before merging.`,
-      size: 'lg',
+      title: 'Confirm merge',
+      description: `${displayBranch.value} → ${displayTargetBranch.value}`,
+      size: 'md',
       nextLabel: 'Review Changes',
       onNext: async () => {
         if (!projectId || !branchName || !mainBranchName) {
@@ -116,45 +119,43 @@ export default function MergeWizard({
       },
       content: (
         <div className="flex flex-col items-center py-6">
-          <div className="flex items-center gap-6 mb-8">
+          <div className="flex items-center gap-6">
             <div className="flex flex-col items-center">
-              <div className="w-16 h-16 rounded-full bg-foreground/[0.06] flex items-center justify-center mb-2.5">
-                <FiGitBranch className="text-foreground text-xl" />
+              <div className="w-14 h-14 rounded-full bg-foreground/[0.06] flex items-center justify-center mb-2">
+                <FiGitBranch className="text-foreground text-lg" />
               </div>
-              <Typography variant="small" className="text-muted-foreground">
-                {branchName}
+              <Typography
+                variant="small"
+                className="text-muted-foreground"
+                title={displayBranch.truncated ? branchName : undefined}
+              >
+                {displayBranch.value}
               </Typography>
             </div>
 
-            <FiArrowRight className="text-foreground/60 text-2xl" />
+            <FiArrowRight className="text-foreground/50 text-xl" />
 
             <div className="flex flex-col items-center">
-              <div className="w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center mb-2.5">
-                <FiGitBranch className="text-foreground text-xl" />
+              <div className="w-14 h-14 rounded-full bg-primary/20 flex items-center justify-center mb-2">
+                <FiGitBranch className="text-foreground text-lg" />
               </div>
-              <Typography variant="small" className="text-muted-foreground">
-                {targetBranchName}
+              <Typography
+                variant="small"
+                className="text-muted-foreground"
+                title={displayTargetBranch.truncated ? targetBranchName : undefined}
+              >
+                {displayTargetBranch.value}
               </Typography>
             </div>
           </div>
-
-          <Typography variant="p" className="text-center mb-2">
-            Merge changes from <span className="font-semibold text-foreground">{branchName}</span>{' '}
-            into {targetBranchName} branch
-          </Typography>
-
-          <Typography variant="muted" className="text-center">
-            This action will merge all changes from the branch into {targetBranchName}.
-          </Typography>
         </div>
       )
     },
     {
       id: 'review',
       title: 'Review changes',
-      description: 'Inspect modified files and optionally provide a merge commit message.',
       size: 'xl',
-      nextLabel: 'Merge Changes',
+      nextLabel: 'Merge',
       onNext: async () => {
         if (!projectId || !branchName || !mainBranchName) {
           toast.error('Project or branch information is missing');
@@ -183,35 +184,29 @@ export default function MergeWizard({
         }
       },
       content: (
-        <div className="space-y-6">
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <label htmlFor="merge-message" className="block text-sm font-medium text-foreground">
-                Merge Message (optional)
-              </label>
+        <div className="space-y-4">
+          <div className="space-y-2">
+            <label htmlFor="merge-message" className="block text-sm font-medium text-foreground">
+              Message (optional)
+            </label>
 
-              <Input
-                id="merge-message"
-                value={mergeMessage}
-                onChange={(e) => setMergeMessage(e.target.value)}
-                placeholder={`Default: merge ${targetBranchName} ${branchName}`}
-                className="w-full"
-              />
-
-              <Typography variant="small" className="text-foreground/50">
-                Leave empty to use default message
-              </Typography>
-            </div>
-
-            <Typography variant="muted">
-              {changedFiles.length} {changedFiles.length === 1 ? 'chapter' : 'chapters'} changed
-            </Typography>
+            <Input
+              id="merge-message"
+              value={mergeMessage}
+              onChange={(e) => setMergeMessage(e.target.value)}
+              placeholder={`merge ${targetBranchName} ${branchName}`}
+              className="w-full"
+            />
           </div>
+
+          <Typography variant="muted">
+            {changedFiles.length} {changedFiles.length === 1 ? 'chapter' : 'chapters'} changed
+          </Typography>
 
           <DiffAccordion
             items={changedFiles.map((file) => ({
               id: file.chapterId,
-              title: file.chapterName,
+              title: truncateText(file.chapterName, DISPLAY_LIMITS.chapterName).value,
               status: file.status ?? 'modified',
               diff: fileDiffs.find((d) => d.filePath === file.filePath)
             }))}
@@ -221,12 +216,6 @@ export default function MergeWizard({
             contentClassName="px-5 pb-5 pt-2 max-h-72 overflow-y-auto"
             missingDiffMessage="No diff available"
           />
-
-          <div className="pt-1">
-            <Typography variant="small" className="text-foreground/75 font-medium">
-              This action cannot be undone once merged.
-            </Typography>
-          </div>
         </div>
       )
     },
@@ -240,12 +229,9 @@ export default function MergeWizard({
       hideBack: true,
       hideNext: true,
       content: (
-        <div className="flex flex-col items-center py-8">
-          <FiLoader className="text-4xl text-foreground animate-spin mb-4" />
-          <Typography variant="h3" className="mb-2">
-            Merging Changes
-          </Typography>
-          <Typography variant="muted">Please wait while we merge the changes...</Typography>
+        <div className="flex flex-col items-center py-6">
+          <FiLoader className="text-3xl text-foreground animate-spin mb-3" />
+          <Typography variant="muted">Merging...</Typography>
         </div>
       )
     },
@@ -264,19 +250,23 @@ export default function MergeWizard({
       },
       content: (
         <div className="flex flex-col items-center py-6">
-          <div className="w-16 h-16 rounded-full bg-primary/20 flex items-center justify-center mb-4">
-            <FiCheckCircle className="text-foreground text-3xl" />
+          <div className="w-14 h-14 rounded-full bg-primary/20 flex items-center justify-center mb-4">
+            <FiCheckCircle className="text-foreground text-2xl" />
           </div>
-          <Typography variant="h3" className="mb-2">
-            Merge Successful
+          <Typography variant="h3" className="mb-1.5">
+            Merged
           </Typography>
-          <Typography variant="p" className="text-center mb-4">
-            Changes from <span className="font-semibold">{branchName}</span> have been successfully
-            merged into {targetBranchName}.
-          </Typography>
-          <Typography variant="muted" className="text-center">
-            {changedFiles.length} {changedFiles.length === 1 ? 'file was' : 'files were'} updated in
-            the process.
+          <Typography
+            variant="muted"
+            className="text-center"
+            title={
+              displayBranch.truncated || displayTargetBranch.truncated
+                ? `${branchName} → ${targetBranchName}`
+                : undefined
+            }
+          >
+            {displayBranch.value} → {displayTargetBranch.value} ({changedFiles.length}{' '}
+            {changedFiles.length === 1 ? 'file' : 'files'})
           </Typography>
         </div>
       )
@@ -296,24 +286,17 @@ export default function MergeWizard({
       },
       content: (
         <div className="flex flex-col items-center py-6">
-          <div className="w-16 h-16 rounded-full bg-foreground/10 flex items-center justify-center mb-4">
-            <FiXCircle className="text-foreground text-3xl" />
+          <div className="w-14 h-14 rounded-full bg-foreground/10 flex items-center justify-center mb-4">
+            <FiXCircle className="text-foreground text-2xl" />
           </div>
-          <Typography variant="h3" className="mb-2">
-            Merge Failed
-          </Typography>
-          <Typography variant="p" className="text-center mb-2">
-            Failed to merge <span className="font-semibold">{branchName}</span> into{' '}
-            {targetBranchName}.
+          <Typography variant="h3" className="mb-1.5">
+            Merge failed
           </Typography>
           {mergeError && (
-            <Typography variant="muted" className="text-center mb-3 max-w-md">
+            <Typography variant="muted" className="text-center max-w-md">
               {mergeError}
             </Typography>
           )}
-          <Typography variant="muted" className="text-center">
-            Please try again or contact support if the issue persists.
-          </Typography>
         </div>
       )
     },
@@ -332,19 +315,22 @@ export default function MergeWizard({
       },
       content: (
         <div className="flex flex-col items-center py-6">
-          <div className="w-16 h-16 rounded-full bg-foreground/10 flex items-center justify-center mb-4">
-            <FiCheckCircle className="text-foreground text-3xl" />
+          <div className="w-14 h-14 rounded-full bg-foreground/10 flex items-center justify-center mb-4">
+            <FiCheckCircle className="text-foreground text-2xl" />
           </div>
-          <Typography variant="h3" className="mb-2">
-            No Changes to Merge
+          <Typography variant="h3" className="mb-1.5">
+            Up to date
           </Typography>
-          <Typography variant="p" className="text-center mb-4">
-            There are no changes in <span className="font-semibold">{branchName}</span> that need to
-            be merged into {targetBranchName}.
-          </Typography>
-          <Typography variant="muted" className="text-center">
-            The branches are already up to date with respect to the changes introduced by{' '}
-            {branchName}.
+          <Typography
+            variant="muted"
+            className="text-center"
+            title={
+              displayBranch.truncated || displayTargetBranch.truncated
+                ? `No changes from ${branchName} to merge into ${targetBranchName}.`
+                : undefined
+            }
+          >
+            No changes from {displayBranch.value} to merge into {displayTargetBranch.value}.
           </Typography>
         </div>
       )

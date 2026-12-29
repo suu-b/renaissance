@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { FiPlus, FiTrash2 } from 'react-icons/fi';
 import Checkbox from '../ui/Checkbox';
@@ -43,7 +43,6 @@ export default function ProjectList({
   onBulkDelete
 }: ProjectListProps) {
   const navigate = useNavigate();
-  const location = useLocation();
   const [selectedProjects, setSelectedProjects] = useState<Set<string>>(new Set());
   const [showCreateWizard, setShowCreateWizard] = useState(false);
 
@@ -128,15 +127,9 @@ export default function ProjectList({
           )}
 
           <Button variant="primary" size="sm" onClick={() => setShowCreateWizard(true)}>
-            Create
+            Create Project
             <FiPlus />
           </Button>
-
-          {location.pathname !== '/my-projects' && location.pathname !== '/projects' && (
-            <Button variant="secondary" size="sm" onClick={() => navigate('/my-projects')}>
-              See All
-            </Button>
-          )}
         </div>
       </div>
 

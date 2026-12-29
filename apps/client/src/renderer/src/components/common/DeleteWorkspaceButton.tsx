@@ -12,7 +12,8 @@ export default function DeleteWorkspaceButton(): React.JSX.Element {
   const navigate = useNavigate();
   const location = useLocation();
   const { toast } = useToast();
-  const { currentWorkspace, deleteWorkspace } = useWorkspace();
+  const { currentWorkspace, workspaces, deleteWorkspace } = useWorkspace();
+  const isLastWorkspace = workspaces.length <= 1;
 
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -40,13 +41,13 @@ export default function DeleteWorkspaceButton(): React.JSX.Element {
       <button
         type="button"
         onClick={() => setIsModalOpen(true)}
-        disabled={!currentWorkspace}
+        disabled={!currentWorkspace || isLastWorkspace}
         className={`w-9 h-9 flex items-center justify-center rounded-full border transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
           isModalOpen
             ? 'bg-foreground/8 border-foreground/25 text-foreground'
             : 'border-foreground/15 text-foreground/70 hover:bg-foreground/5 hover:border-foreground/25 hover:text-foreground'
         }`}
-        title="Delete Workspace"
+        title={isLastWorkspace ? 'At least one workspace is required' : 'Delete Workspace'}
         aria-label="Delete Workspace"
       >
         <FiTrash2 className="w-3.5 h-3.5" />

@@ -1,1 +1,1 @@
-UPDATE workspaces SET name = ? WHERE id = ?;
+UPDATE workspaces SET name = ?, updated_at = ? WHERE id = ?;

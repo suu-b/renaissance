@@ -115,6 +115,11 @@ export class ProjectsIndex {
     return this.getProjectById(id);
   }
 
+  public touchProject(id: string): void {
+    const sql = this.queryLoader.load("projects/touch_project.sql");
+    this.db.prepare(sql).run(new Date().toISOString(), id);
+  }
+
   public deleteProjectById(id: string): boolean {
     const sql = this.queryLoader.load("projects/delete_project_by_id.sql");
     const result = this.db.prepare(sql).run(id);

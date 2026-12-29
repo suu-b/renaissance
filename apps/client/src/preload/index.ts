@@ -12,7 +12,7 @@ if (process.contextIsolated) {
       minimizeWindow: () => ipcRenderer.send('minimize-window'),
       closeWindow: () => ipcRenderer.send('close-window'),
       toggleMaximizeWindow: () => ipcRenderer.send('toggle-maximize-window'),
-      openExternal: (url: string) => ipcRenderer.send('open-external', url),
+      openExternal: (url: string): Promise<void> => ipcRenderer.invoke('open-external', url),
       saveUserProfile: (profile: object): Promise<{ success: boolean; error?: string }> =>
         ipcRenderer.invoke('save-user-profile', profile),
       loadUserProfile: (): Promise<{ success: boolean; profile?: object; error?: string }> =>
@@ -51,7 +51,7 @@ if (process.contextIsolated) {
     minimizeWindow: () => ipcRenderer.send('minimize-window'),
     closeWindow: () => ipcRenderer.send('close-window'),
     toggleMaximizeWindow: () => ipcRenderer.send('toggle-maximize-window'),
-    openExternal: (url: string) => ipcRenderer.send('open-external', url),
+    openExternal: (url: string): Promise<void> => ipcRenderer.invoke('open-external', url),
     saveUserProfile: (profile: object): Promise<{ success: boolean; error?: string }> =>
       ipcRenderer.invoke('save-user-profile', profile),
     loadUserProfile: (): Promise<{ success: boolean; profile?: object; error?: string }> =>

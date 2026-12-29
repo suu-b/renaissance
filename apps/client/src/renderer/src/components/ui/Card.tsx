@@ -2,6 +2,7 @@ import React from 'react';
 import { cva, type VariantProps } from 'class-variance-authority';
 import Typography from './Typography';
 import { FiUser } from 'react-icons/fi';
+import { DISPLAY_LIMITS, truncateText } from '../../utils/truncate';
 
 const cardVariants = cva('border-t border-foreground/20 transition-colors group', {
   variants: {
@@ -42,23 +43,30 @@ export default function Card({
   const subtitleVariant = size === 'xsm' ? 'small' : 'p';
 
   const titleMargin = size === 'xsm' ? 'mb-0' : size === 'lg' ? 'mb-3' : 'mb-2';
+  const displayTitle = truncateText(title, DISPLAY_LIMITS.projectName);
+  const displaySubtitle = truncateText(subtitle, DISPLAY_LIMITS.projectDescription);
+  const displayOwner = lastUpdatedBy
+    ? truncateText(lastUpdatedBy, DISPLAY_LIMITS.userName)
+    : null;
 
   return (
     <div className={`${cardVariants({ size })} ${className ?? ''}`}>
-      <div className="flex justify-between items-start">
-        <div className="flex-1">
+      <div className="flex justify-between items-start gap-4">
+        <div className="flex-1 min-w-0">
           <Typography
             variant={titleVariant}
-            className={`${titleMargin} ${size === 'xsm' ? 'group-hover:text-foreground' : ''}`}
+            className={`${titleMargin} break-words ${size === 'xsm' ? 'group-hover:text-foreground' : ''}`}
+            title={displayTitle.truncated ? title : undefined}
           >
-            {title}
+            {displayTitle.value}
           </Typography>
 
           <Typography
             variant={subtitleVariant}
-            className={`${size === 'xsm' ? 'line-clamp-1 group-hover:text-foreground/80' : ''}`}
+            className={`break-words ${size === 'xsm' ? 'line-clamp-1 group-hover:text-foreground/80' : ''}`}
+            title={displaySubtitle.truncated ? subtitle : undefined}
           >
-            {subtitle}
+            {displaySubtitle.value}
           </Typography>
         </div>
 
@@ -69,8 +77,13 @@ export default function Card({
             </div>
             <div className="text-right">
               <Typography variant="small" className="text-muted-foreground">
-                {lastUpdatedBy && (
-                  <span className="font-semibold text-foreground/80">{lastUpdatedBy}</span>
+                {displayOwner && (
+                  <span
+                    className="font-semibold text-foreground/80"
+                    title={displayOwner.truncated ? lastUpdatedBy : undefined}
+                  >
+                    {displayOwner.value}
+                  </span>
                 )}
                 {lastUpdatedBy && lastUpdatedAt && <span className="mx-1">·</span>}
                 {lastUpdatedAt && <span className="text-foreground/70">{lastUpdatedAt}</span>}

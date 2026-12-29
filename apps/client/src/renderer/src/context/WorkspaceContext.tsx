@@ -63,6 +63,7 @@ export function WorkspaceProvider({ children }: WorkspaceProviderProps): React.J
           id: ws.id,
           name: ws.name,
           createdAt: ws.createdAt,
+          updatedAt: ws.updatedAt,
           path: prevPathById.get(ws.id)
         }));
       });
@@ -88,6 +89,7 @@ export function WorkspaceProvider({ children }: WorkspaceProviderProps): React.J
       id: created.id,
       name: created.name,
       createdAt: created.createdAt,
+      updatedAt: created.updatedAt,
       path: created.path
     };
 

@@ -4,6 +4,7 @@ export const UserSchema = z.object({
   id: z.string(),
   displayName: z.string(),
   createdAt: z.coerce.date(),
+  updatedAt: z.coerce.date(),
 });
 
 export type UserObject = z.infer<typeof UserSchema>;
