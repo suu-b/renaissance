@@ -231,7 +231,7 @@ export class Startup {
     const execAsync = promisify(execFile);
     const isWindows = process.platform === 'win32';
     const gitDir = path.join(this.runtimePath, 'git');
-    const gitPath = path.join(gitDir, isWindows ? 'git.exe' : 'bin/git');
+    const gitPath = path.join(gitDir, isWindows ? 'cmd/git.exe' : 'bin/git');
 
     try {
       const { stdout } = await execAsync(gitPath, ['--version'], { timeout: 5000 });
@@ -547,6 +547,7 @@ export class Startup {
     return selectedWorkspace;
   }
 
+  /*
   private async ensureGitInitialized(gitPath: string, workspacePath: string): Promise<void> {
     const execAsync = promisify(execFile);
     let isGitRepo = false;
@@ -596,6 +597,7 @@ export class Startup {
       }
     }
   }
+  */
 
   // This Helper helps us to communicate with render via IPC
   private async promptRenderer<TResponse>(

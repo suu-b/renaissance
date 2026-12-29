@@ -20,8 +20,12 @@ Here, the bundled server is copied to resources:
 
 ```yaml
 extraResources:
-  - from: "../server/bundle"
-    to: "server-bin"
+  - from: '../server/bundle'
+    to: 'server-bin'
+  - from: '../server/src/db/migrations'
+    to: 'server-bin/db/migrations'
+  - from: '../server/src/db/queries'
+    to: 'server-bin/db/queries'
 ```
 
 The client will spawn it in production like this:
@@ -44,6 +48,33 @@ spawn(process.execPath, ['--no-warnings', bundleJs], {
 An appImage is a self-contained executable file that contains the application code and all its dependencies. It is a popular way to distribute applications on Linux because it does not require installation and can be run from anywhere.
 
 Once the above steps are performed, an app image will be created like this: `apps/client/dist/Renaissance-1.0.0.AppImage`. It can be run like `./apps/client/dist/Renaissance-1.0.0.AppImage`.
+
+### 4. Windows Installer (Cross-compiling from Linux)
+Because Renaissance has no compiled native `.node` addons (`keytar` is ignored, `node:sqlite` is built into Electron, and `apps/server` is a single JS bundle), you can build the Windows NSIS installer (`.exe`) directly from Linux using **Wine**.
+
+#### Prerequisites
+1. Install Wine (used by `electron-builder` to edit Windows `.exe` metadata and icons):
+   ```bash
+   sudo apt install wine
+   ```
+   *(Alternatively, run `build:win` inside the `electronuserland/builder:wine` Docker image or on GitHub Actions `windows-latest` to avoid installing Wine on your host.)*
+2. Generate `apps/client/build/icon.ico` from `apps/client/resources/icon.png` (automatically picked up via `directories.buildResources: build`):
+   ```bash
+   mkdir -p apps/client/build && python3 -c "from PIL import Image; img = Image.open('apps/client/resources/icon.png'); img.save('apps/client/build/icon.ico', format='ICO', sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+   ```
+
+#### Build commands
+```bash
+pnpm --filter @renaissance/shared build
+pnpm --filter @renaissance/server build:bundle
+pnpm --filter @renaissance/client build:win
+```
+
+Output: `apps/client/dist/Renaissance-1.0.0-setup.exe`.
+
+> **Notes:**
+> - Always test the generated `.exe` on a real Windows machine or VM (to verify `MinGit` at `cmd/git.exe`, `sqlite3.exe` download/extraction, and `%APPDATA%` paths).
+> - Unsigned installers will trigger the Windows SmartScreen prompt (*"Windows protected your PC" → More info → Run anyway*) unless signed with a code-signing certificate.
 
 ## Issues Encountered 
 ### Before the first successfull packaging
