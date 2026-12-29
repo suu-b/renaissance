@@ -50,8 +50,21 @@ Table chapters {
   }
 }
 
+
+Table notes {
+  id uuid [not null]
+  user_id uuid [not null]
+  workspace_id uuid [not null]
+  title text [not null, default: '']
+  content text [not null]
+  color text [not null, default: 'butter']
+  created_at timestamp [not null]
+}
+
 Ref: workspaces.user_id > users.id [delete: cascade]
 Ref: projects.workspace_id > workspaces.id [delete: cascade]
 Ref: branches.project_id > projects.id [delete: cascade]
 Ref: chapters.project_id > projects.id [delete: cascade]
 Ref: chapters.branch_id > branches.id [delete: cascade]
+Ref: notes.user_id > users.id [delete: cascade]
+Ref: notes.workspace_id > workspaces.id [delete: cascade]

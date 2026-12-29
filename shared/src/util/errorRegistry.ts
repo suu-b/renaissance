@@ -172,5 +172,20 @@ export const Errors = {
     WORKSPACE_DEL_FAILED: {
         code: "WORKSPACE_DEL_FAILED",
         message: "Failed to delete workspace"
+    },
+
+    NOTE_NOT_FOUND: {
+        code: "NOTE_NOT_FOUND",
+        message: "Note not found"
+    },
+
+    NOTE_CREATE_FAILED: {
+        code: "NOTE_CREATE_FAILED",
+        message: "Failed to create note"
+    },
+
+    NOTE_DELETE_FAILED: {
+        code: "NOTE_DELETE_FAILED",
+        message: "Failed to delete note"
     }
 } as const;

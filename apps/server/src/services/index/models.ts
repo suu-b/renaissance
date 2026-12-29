@@ -99,6 +99,17 @@ export const CreateBranchInputSchema = z.object({
 
 export type CreateBranchInput = z.infer<typeof CreateBranchInputSchema>;
 
+export const CreateNoteInputSchema = z.object({
+  id: z.string().min(1).optional(),
+  userId: z.string().min(1),
+  workspaceId: z.string().min(1),
+  title: z.string().default(""),
+  content: z.string().min(1),
+  color: z.enum(["butter", "sky", "sage", "blush"]).default("butter"),
+});
+
+export type CreateNoteInput = z.input<typeof CreateNoteInputSchema>;
+
 // ---------------------------------------------------------------------------
 // Raw SQLite Row Types
 // ---------------------------------------------------------------------------
@@ -141,6 +152,16 @@ export interface BranchRow {
   id: string;
   project_id: string;
   name: string;
+  created_at: string;
+}
+
+export interface NoteRow {
+  id: string;
+  user_id: string;
+  workspace_id: string;
+  title: string;
+  content: string;
+  color: string;
   created_at: string;
 }
 

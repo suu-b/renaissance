@@ -1,6 +1,6 @@
 # Schema Design - Local
 
-We have five tables - **users**, **workspaces**, **projects**, **branches**, and **chapters**.
+We have six tables - **users**, **workspaces**, **projects**, **branches**, **chapters**, and **notes**.
 ![Schema-design-Local-Chart](local-schema-design-chart.png)
 
 The simplest path is like this - User installs the application, create workspaces and begins.

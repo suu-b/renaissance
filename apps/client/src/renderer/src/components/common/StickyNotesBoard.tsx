@@ -1,22 +1,17 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { FiPlus, FiX } from 'react-icons/fi';
+import type { NoteColor, NoteObject } from '@renaissance/shared';
+import { notesClient } from '../../api';
+import { useAuth } from '../../context/AuthContext';
 import { usePreferences } from '../../context/PreferencesContext';
+import { useWorkspace } from '../../context/WorkspaceContext';
 import Button from '../ui/Button';
 import Label from '../ui/Label';
 import Typography from '../ui/Typography';
+import { useToast } from '../ui/Toast';
 
-export type StickyNoteColor = 'butter' | 'sky' | 'sage' | 'blush';
-export type StickyNoteSide = 'left' | 'right';
-
-export interface StickyNote {
-  id: string;
-  title: string;
-  content: string;
-  color: StickyNoteColor;
-  tilt: number;
-  side: StickyNoteSide;
-  createdAt: string;
-}
+export type StickyNoteColor = NoteColor;
+export type StickyNote = NoteObject;
 
 interface ColorTheme {
   label: string;
@@ -24,8 +19,6 @@ interface ColorTheme {
   swatchBg: string;
   pinBg: string;
 }
-
-const STORAGE_KEY = 'renaissance.dashboard.stickyNotes.v1';
 
 const COLOR_THEMES: Record<StickyNoteColor, ColorTheme> = {
   butter: {
@@ -58,70 +51,12 @@ const COLOR_OPTIONS: StickyNoteColor[] = ['butter', 'sky', 'sage', 'blush'];
 
 const TILT_SEQUENCE = [-2.6, 2.4, 1.9, -2.2, -1.6, 2.8, 1.4, -2.9];
 
-const DUMMY_NOTES: StickyNote[] = [
-  {
-    id: 'dummy-note-1',
-    title: 'Chapter 3 pacing',
-    content: 'Trim the harbour arrival scene so the letter reveal lands before dusk.',
-    color: 'butter',
-    tilt: -2.5,
-    side: 'left',
-    createdAt: '2026-12-06T09:00:00.000Z'
-  },
-  {
-    id: 'dummy-note-2',
-    title: 'Character detail',
-    content: 'Elena always checks her pocket watch twice whenever she is nervous.',
-    color: 'sky',
-    tilt: 2.7,
-    side: 'right',
-    createdAt: '2026-12-06T09:05:00.000Z'
-  },
-  {
-    id: 'dummy-note-3',
-    title: 'Continuity check',
-    content: 'Confirm whether the winter storm hits before or after the council vote.',
-    color: 'sage',
-    tilt: 2.0,
-    side: 'left',
-    createdAt: '2026-12-06T09:10:00.000Z'
-  },
-  {
-    id: 'dummy-note-4',
-    title: 'Sensory notes',
-    content: 'Rain on cobblestones, wet wool, brass lantern glow by the corner café.',
-    color: 'blush',
-    tilt: -2.2,
-    side: 'right',
-    createdAt: '2026-12-06T09:15:00.000Z'
+function getNoteTilt(id: string): number {
+  let hash = 0;
+  for (let i = 0; i < id.length; i += 1) {
+    hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
   }
-];
-
-function isValidColor(value: unknown): value is StickyNoteColor {
-  return value === 'butter' || value === 'sky' || value === 'sage' || value === 'blush';
-}
-
-function loadInitialNotes(): StickyNote[] {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DUMMY_NOTES;
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return DUMMY_NOTES;
-    const valid = parsed.filter(
-      (item): item is StickyNote =>
-        typeof item === 'object' &&
-        item !== null &&
-        typeof (item as StickyNote).id === 'string' &&
-        typeof (item as StickyNote).title === 'string' &&
-        typeof (item as StickyNote).content === 'string' &&
-        isValidColor((item as StickyNote).color) &&
-        typeof (item as StickyNote).tilt === 'number' &&
-        ((item as StickyNote).side === 'left' || (item as StickyNote).side === 'right')
-    );
-    return valid;
-  } catch {
-    return DUMMY_NOTES;
-  }
+  return TILT_SEQUENCE[hash % TILT_SEQUENCE.length];
 }
 
 interface StickyNoteCardProps {
@@ -136,12 +71,13 @@ function StickyNoteCard({
   onRemove
 }: StickyNoteCardProps): React.JSX.Element {
   const theme = COLOR_THEMES[note.color];
+  const tilt = getNoteTilt(note.id);
 
   return (
     <article
       style={
         {
-          '--note-tilt': `${note.tilt}deg`,
+          '--note-tilt': `${tilt}deg`,
           transformOrigin: 'top center'
         } as React.CSSProperties
       }
@@ -182,9 +118,13 @@ function StickyNoteCard({
 }
 
 export default function StickyNotesBoard(): React.JSX.Element | null {
+  const { user } = useAuth();
+  const { currentWorkspace } = useWorkspace();
+  const { toast } = useToast();
   const { contentAlignment, focusMode, hideNotes } = usePreferences();
-  const [notes, setNotes] = useState<StickyNote[]>(loadInitialNotes);
+  const [notes, setNotes] = useState<StickyNote[]>([]);
   const [isComposerOpen, setIsComposerOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [color, setColor] = useState<StickyNoteColor>('butter');
@@ -202,12 +142,31 @@ export default function StickyNotesBoard(): React.JSX.Element | null {
   const popoverId = useId();
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
-    } catch {
-      // Ignore storage quota errors cleanly
+    if (!user?.id || !currentWorkspace?.id) {
+      setNotes([]);
+      return;
     }
-  }, [notes]);
+
+    let active = true;
+
+    void notesClient
+      .list(currentWorkspace.id, user.id)
+      .then((fetched) => {
+        if (active) {
+          setNotes(fetched);
+        }
+      })
+      .catch((error) => {
+        console.error('Failed to load sticky notes:', error);
+        if (active) {
+          toast.error(error instanceof Error ? error.message : 'Failed to load sticky notes');
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id, currentWorkspace?.id, toast]);
 
   const resetForm = (): void => {
     setTitle('');
@@ -259,8 +218,10 @@ export default function StickyNotesBoard(): React.JSX.Element | null {
     }
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>): void => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
+    if (isSubmitting) return;
+
     const validationError = validateContent(content);
     setContentTouched(true);
     setContentError(validationError);
@@ -270,27 +231,37 @@ export default function StickyNotesBoard(): React.JSX.Element | null {
       return;
     }
 
-    const leftCount = notes.filter((n) => n.side === 'left').length;
-    const rightCount = notes.filter((n) => n.side === 'right').length;
-    const nextSide: StickyNoteSide = leftCount <= rightCount ? 'left' : 'right';
-    const nextTilt = TILT_SEQUENCE[notes.length % TILT_SEQUENCE.length];
+    if (!currentWorkspace?.id) {
+      toast.error('Select a workspace before pinning a note');
+      return;
+    }
 
-    const newNote: StickyNote = {
-      id: `note-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      title: title.trim(),
-      content: content.trim(),
-      color,
-      tilt: nextTilt,
-      side: nextSide,
-      createdAt: new Date().toISOString()
-    };
-
-    setNotes((prev) => [...prev, newNote]);
-    closePopover();
+    setIsSubmitting(true);
+    try {
+      const created = await notesClient.create({
+        workspaceId: currentWorkspace.id,
+        title: title.trim(),
+        content: content.trim(),
+        color
+      });
+      setNotes((prev) => [...prev, created]);
+      closePopover();
+    } catch (error) {
+      console.error('Failed to create sticky note:', error);
+      toast.error(error instanceof Error ? error.message : 'Failed to save sticky note');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleRemoveNote = (id: string): void => {
-    setNotes((prev) => prev.filter((note) => note.id !== id));
+  const handleRemoveNote = async (id: string): Promise<void> => {
+    try {
+      await notesClient.delete(id);
+      setNotes((prev) => prev.filter((note) => note.id !== id));
+    } catch (error) {
+      console.error('Failed to delete sticky note:', error);
+      toast.error(error instanceof Error ? error.message : 'Failed to remove sticky note');
+    }
   };
 
   const leftNotes = notes.filter((_, index) => index % 2 === 0);
@@ -373,11 +344,12 @@ export default function StickyNotesBoard(): React.JSX.Element | null {
         ref={triggerRef}
         type="button"
         onClick={handleToggleComposer}
+        disabled={!currentWorkspace?.id}
         aria-expanded={isComposerOpen}
         aria-controls={popoverId}
         aria-label="Add sticky note"
-        title="Pin a sticky note"
-        className={`fixed bottom-6 right-6 z-40 w-11 h-11 rounded-full flex items-center justify-center bg-background text-foreground shadow-[0_6px_20px_rgba(28,28,28,0.12)] ring-1 ring-foreground/10 hover:ring-foreground/25 hover:scale-105 active:scale-95 transition-all duration-150 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+        title={currentWorkspace?.id ? 'Pin a sticky note' : 'Select a workspace to pin notes'}
+        className={`fixed bottom-6 right-6 z-40 w-11 h-11 rounded-full flex items-center justify-center bg-background text-foreground shadow-[0_6px_20px_rgba(28,28,28,0.12)] ring-1 ring-foreground/10 hover:ring-foreground/25 hover:scale-105 active:scale-95 transition-all duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
           isComposerOpen
             ? 'rotate-45 bg-foreground text-background opacity-100'
             : focusMode
@@ -508,8 +480,14 @@ export default function StickyNotesBoard(): React.JSX.Element | null {
             >
               Cancel
             </button>
-            <Button type="submit" variant="primary" size="sm" className="min-w-0 px-4 py-2 text-xs">
-              Pin note
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              disabled={isSubmitting}
+              className="min-w-0 px-4 py-2 text-xs"
+            >
+              {isSubmitting ? 'Pinning...' : 'Pin note'}
             </Button>
           </div>
         </form>

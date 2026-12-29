@@ -3,6 +3,8 @@ import {
   BranchSchema,
   ChapterObject,
   ChapterSchema,
+  NoteObject,
+  NoteSchema,
   ProjectObject,
   ProjectSchema,
   UserObject,
@@ -13,6 +15,7 @@ import {
 import {
   BranchRow,
   ChapterRow,
+  NoteRow,
   ProjectWithUserRow,
   UserRow,
   WorkspaceHierarchy,
@@ -65,6 +68,16 @@ export function mapRowToBranch(row: BranchRow): BranchObject {
   return BranchSchema.parse({
     id: row.id,
     name: row.name,
+    createdAt: row.created_at,
+  });
+}
+
+export function mapRowToNote(row: NoteRow): NoteObject {
+  return NoteSchema.parse({
+    id: row.id,
+    title: row.title,
+    content: row.content,
+    color: row.color,
     createdAt: row.created_at,
   });
 }
